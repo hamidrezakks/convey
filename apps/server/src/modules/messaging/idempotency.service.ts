@@ -130,6 +130,35 @@ export async function executeBulkAcquisitionPipeline(
   }
 }
 
+const COMPLETE_IDEMPOTENCY_LUA = `
+  local current = redis.call('GET', KEYS[1])
+  if not current then
+    redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+    return 1
+  end
+  if ARGV[1] ~= '' then
+    local ok, parsed = pcall(cjson.decode, current)
+    if ok and parsed and parsed.owner and parsed.owner ~= ARGV[1] then
+      return 0
+    end
+  end
+  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+  return 1
+`;
+
+const RELEASE_IDEMPOTENCY_LUA = `
+  local current = redis.call('GET', KEYS[1])
+  if not current then return 1 end
+  if ARGV[1] ~= '' then
+    local ok, parsed = pcall(cjson.decode, current)
+    if ok and parsed and parsed.owner and parsed.owner ~= ARGV[1] then
+      return 0
+    end
+  end
+  redis.call('DEL', KEYS[1])
+  return 1
+`;
+
 export async function executeBulkCompletionPipeline(
   items: ReadonlyArray<{
     team: string;
@@ -137,6 +166,7 @@ export async function executeBulkCompletionPipeline(
     requestPayload: unknown;
     messageId: string;
     responsePayload: Record<string, unknown>;
+    ownerToken?: string;
   }>,
   nowIso = new Date().toISOString(),
   isSandbox = false,
@@ -148,7 +178,11 @@ export async function executeBulkCompletionPipeline(
     const key = getIdempotencyKey(item.team, item.idempotencyKey, isSandbox);
     const requestHash = hashCanonicalObject(item.requestPayload);
     const value = buildCompletedIdempotencyPayload(requestHash, item.messageId, item.responsePayload, nowIso);
-    pipeline.set(key, value, 'EX', DEFAULT_IDEMPOTENCY_TTL_SECONDS);
+    if (item.ownerToken) {
+      pipeline.eval(COMPLETE_IDEMPOTENCY_LUA, 1, key, item.ownerToken, value, DEFAULT_IDEMPOTENCY_TTL_SECONDS);
+    } else {
+      pipeline.set(key, value, 'EX', DEFAULT_IDEMPOTENCY_TTL_SECONDS);
+    }
   }
   await pipeline.exec();
 }
@@ -250,41 +284,12 @@ export const IdempotencyService = {
     const key = getIdempotencyKey(team, idempotencyKey, isSandbox);
     const requestHash = hashCanonicalObject(requestPayload);
     const value = buildCompletedIdempotencyPayload(requestHash, messageId, responsePayload);
-
-    const luaScript = `
-      local current = redis.call('GET', KEYS[1])
-      if not current then
-        redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
-        return 1
-      end
-      if ARGV[1] ~= '' then
-        local ok, parsed = pcall(cjson.decode, current)
-        if ok and parsed and parsed.owner and parsed.owner ~= ARGV[1] then
-          return 0
-        end
-      end
-      redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
-      return 1
-    `;
-
-    await redisClient.eval(luaScript, 1, key, ownerToken, value, DEFAULT_IDEMPOTENCY_TTL_SECONDS);
+    await redisClient.eval(COMPLETE_IDEMPOTENCY_LUA, 1, key, ownerToken, value, DEFAULT_IDEMPOTENCY_TTL_SECONDS);
   },
 
   async release(team: string, idempotencyKey: string, ownerToken = '', isSandbox = false): Promise<void> {
     const key = getIdempotencyKey(team, idempotencyKey, isSandbox);
-    const luaScript = `
-      local current = redis.call('GET', KEYS[1])
-      if not current then return 1 end
-      if ARGV[1] ~= '' then
-        local ok, parsed = pcall(cjson.decode, current)
-        if ok and parsed and parsed.owner and parsed.owner ~= ARGV[1] then
-          return 0
-        end
-      end
-      redis.call('DEL', KEYS[1])
-      return 1
-    `;
-    await redisClient.eval(luaScript, 1, key, ownerToken);
+    await redisClient.eval(RELEASE_IDEMPOTENCY_LUA, 1, key, ownerToken);
   },
 
   async reserveBulk(
@@ -293,36 +298,64 @@ export const IdempotencyService = {
   ): Promise<Array<{ index: number; result?: IdempotencyReservationResult; error?: Error }>> {
     if (!items.length) return [];
 
-    const keys = items.map((item) => getIdempotencyKey(item.team, item.idempotencyKey, isSandbox));
-    const existingValues = await redisClient.mget(...keys);
     const nowIso = new Date().toISOString();
-
     const results: Array<{ index: number; result?: IdempotencyReservationResult; error?: Error }> = new Array(
       items.length,
     );
-    const toAcquire: Array<{ index: number; key: string; value: string; ownerToken: string }> = [];
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const existing = existingValues[i];
+    const prepared = items.map((item, index) => {
+      const key = getIdempotencyKey(item.team, item.idempotencyKey, isSandbox);
       const requestHash = hashCanonicalObject(item.requestPayload);
-
-      if (existing) {
-        try {
-          const res = parseExistingIdempotencyRecord(existing, requestHash);
-          results[i] = { index: i, result: res };
-        } catch (err) {
-          results[i] = { index: i, error: err as Error };
-        }
-        continue;
-      }
-
       const ownerToken = generateOwnerToken();
       const value = buildProcessingIdempotencyPayload(requestHash, ownerToken, nowIso);
-      toAcquire.push({ index: i, key: keys[i], value, ownerToken });
+      return { index, key, requestHash, ownerToken, value };
+    });
+
+    // Fast-path: 1 Redis RTT pipeline SET ... NX for all items
+    const setPipeline = redisClient.pipeline();
+    for (const item of prepared) {
+      setPipeline.set(item.key, item.value, 'EX', DEFAULT_IDEMPOTENCY_TTL_SECONDS, 'NX');
+    }
+    const setResults = await setPipeline.exec();
+
+    const collided: typeof prepared = [];
+    for (let i = 0; i < prepared.length; i++) {
+      const item = prepared[i];
+      const res = setResults?.[i];
+      if (res && res[1] === 'OK') {
+        results[item.index] = {
+          index: item.index,
+          result: {
+            status: ReservationStatus.ACQUIRED,
+            ownerToken: item.ownerToken,
+          },
+        };
+      } else {
+        collided.push(item);
+      }
     }
 
-    await executeBulkAcquisitionPipeline(toAcquire, results);
+    if (collided.length > 0) {
+      const existingValues = await redisClient.mget(...collided.map((c) => c.key));
+      for (let k = 0; k < collided.length; k++) {
+        const item = collided[k];
+        const existing = existingValues[k];
+        if (existing) {
+          try {
+            const res = parseExistingIdempotencyRecord(existing, item.requestHash);
+            results[item.index] = { index: item.index, result: res };
+          } catch (err) {
+            results[item.index] = { index: item.index, error: err as Error };
+          }
+        } else {
+          results[item.index] = {
+            index: item.index,
+            error: new IdempotencyConflictError('Failed to acquire idempotency lock'),
+          };
+        }
+      }
+    }
+
     return results;
   },
 
@@ -333,14 +366,29 @@ export const IdempotencyService = {
       requestPayload: unknown;
       messageId: string;
       responsePayload: Record<string, unknown>;
+      ownerToken?: string;
     }>,
     isSandbox = false,
   ): Promise<void> {
     await executeBulkCompletionPipeline(items, undefined, isSandbox);
   },
 
-  async releaseBulk(items: ReadonlyArray<{ team: string; idempotencyKey: string }>, isSandbox = false): Promise<void> {
-    const keys = items.map((item) => getIdempotencyKey(item.team, item.idempotencyKey, isSandbox));
-    await deleteIdempotencyKeys(keys);
+  async releaseBulk(
+    items: ReadonlyArray<{ team: string; idempotencyKey: string; ownerToken?: string }>,
+    isSandbox = false,
+  ): Promise<void> {
+    if (!items.length) return;
+    const hasOwnerTokens = items.some((item) => !!item.ownerToken);
+    if (!hasOwnerTokens) {
+      const keys = items.map((item) => getIdempotencyKey(item.team, item.idempotencyKey, isSandbox));
+      await deleteIdempotencyKeys(keys);
+      return;
+    }
+    const pipeline = redisClient.pipeline();
+    for (const item of items) {
+      const key = getIdempotencyKey(item.team, item.idempotencyKey, isSandbox);
+      pipeline.eval(RELEASE_IDEMPOTENCY_LUA, 1, key, item.ownerToken ?? '');
+    }
+    await pipeline.exec();
   },
 };

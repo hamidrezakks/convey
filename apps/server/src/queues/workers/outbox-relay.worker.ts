@@ -71,25 +71,34 @@ function buildJobBatches(pendingRecords: Array<typeof outbox.$inferSelect>) {
 /**
  * Dispatches prepared job batches to BullMQ queues in parallel.
  */
-async function dispatchWebhookRecords(records: OutboxRecord[]) {
+async function dispatchWebhookRecords(records: OutboxRecord[]): Promise<void> {
+  const ingestJobs: Array<{ name: string; data: OutboxPayload; opts: Record<string, unknown> }> = [];
+  const customerJobs: Array<{ name: string; data: OutboxPayload; opts: Record<string, unknown> }> = [];
+  const callbackJobs: Array<{ name: string; data: OutboxPayload; opts: Record<string, unknown> }> = [];
+
   for (const record of records) {
-    const queue =
-      record.type === 'webhook.ingest'
-        ? webhookIngestQueue
-        : record.type === 'webhook.customer'
-          ? customerWebhookDispatchQueue
-          : record.type === 'webhook.callback'
-            ? callbackQueue
-            : null;
-    if (!queue) continue;
-    await queue.add(record.type === 'webhook.ingest' ? JobName.PROCESS_WEBHOOK : record.type, record.payload, {
+    if (!record.type.startsWith('webhook.')) continue;
+    const opts = {
       jobId: `outbox_${record.id}`,
       attempts: 10,
-      backoff: { type: 'exponential', delay: 1000 },
+      backoff: { type: 'exponential' as const, delay: 1000 },
       removeOnComplete: { age: 86400 },
       removeOnFail: false,
-    });
+    };
+    if (record.type === 'webhook.ingest') {
+      ingestJobs.push({ name: JobName.PROCESS_WEBHOOK, data: record.payload, opts });
+    } else if (record.type === 'webhook.customer') {
+      customerJobs.push({ name: record.type, data: record.payload, opts });
+    } else if (record.type === 'webhook.callback') {
+      callbackJobs.push({ name: record.type, data: record.payload, opts });
+    }
   }
+
+  const addBulkPromises: Promise<unknown>[] = [];
+  if (ingestJobs.length > 0) addBulkPromises.push(webhookIngestQueue.addBulk(ingestJobs));
+  if (customerJobs.length > 0) addBulkPromises.push(customerWebhookDispatchQueue.addBulk(customerJobs));
+  if (callbackJobs.length > 0) addBulkPromises.push(callbackQueue.addBulk(callbackJobs));
+  if (addBulkPromises.length > 0) await Promise.all(addBulkPromises);
 }
 
 async function dispatchToBullMQQueues(batches: {

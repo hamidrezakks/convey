@@ -27,6 +27,7 @@ describe('Bun Native Redis Client Test Suite', () => {
     pipe.hget('test:pipe:hash', 'fieldA');
     pipe.sadd('test:pipe:set', 'item1', 'item2');
     pipe.expire('test:pipe:1', 60);
+    pipe.eval('return 1', 1, 'test:pipe:1', 'arg1');
 
     expect(typeof pipe.exec).toBe('function');
   });

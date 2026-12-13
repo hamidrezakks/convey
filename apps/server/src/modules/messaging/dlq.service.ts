@@ -3,7 +3,9 @@ import { db } from '../../db';
 import { messageAttempts, messages, outbox } from '../../db/schema';
 import { getUtcMonthBoundary } from '../../utils/date';
 import { generateMessageId, parseMessageIdTimestamp } from '../../utils/id';
+import { payloadEncryptionManager, recipientKeyId } from '../../utils/payload-encryption';
 import type { TenantScope } from '../auth/tenant-scope';
+import { resolveRecipientId } from './messaging.service';
 import { type ChannelRequest, MessageState, OutboxState, OutboxType, type Recipients } from './messaging.types';
 
 export interface DlqFilterParams {
@@ -253,9 +255,20 @@ export const DlqService = {
       };
 
       const mergedChannels = params.mutations?.channels || (msg.channels as ChannelRequest[]);
+      const baseMetadata = (msg.metadata as Record<string, unknown>) || {};
+      const identity = resolveRecipientId(mergedRecipients as Recipients, msg.userId ?? undefined) || publicId;
+      const recipientId = recipientKeyId(msg.team, identity);
       const mergedMetadata = {
-        ...(msg.metadata as Record<string, unknown>),
+        ...baseMetadata,
         ...(params.mutations?.metadata || {}),
+        _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+          {
+            recipients: mergedRecipients,
+            channels: mergedChannels,
+            cascade: baseMetadata.cascade,
+          },
+          recipientId,
+        ),
         replayedAt: now.toISOString(),
       };
 

@@ -17,6 +17,7 @@ export interface BunRedisPipeline {
   sadd(key: string, ...members: (string | number)[]): this;
   srem(key: string, ...members: (string | number)[]): this;
   publish(channel: string, message: string): this;
+  eval(script: string, numkeys: number, ...keysAndArgs: (string | number)[]): this;
   exec(): Promise<[Error | null, unknown][]>;
 }
 
@@ -270,6 +271,10 @@ export class BunNativeRedis {
       },
       publish: (channel: string, message: string) => {
         operations.push(() => this.publish(channel, message));
+        return pipe;
+      },
+      eval: (script: string, numkeys: number, ...keysAndArgs: (string | number)[]) => {
+        operations.push(() => this.eval(script, numkeys, ...keysAndArgs));
         return pipe;
       },
       exec: async (): Promise<[Error | null, unknown][]> => {
