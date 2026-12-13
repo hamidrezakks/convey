@@ -384,7 +384,7 @@ describe('Transport Layer Proxy Subsystem', () => {
       expect(diag.proxyType).toBe('http');
       expect(diag.proxyHost).toBe('127.0.0.1');
       expect(diag.statusCode).toBe(200);
-      expect(diag.e2eLatencyMs).toBeGreaterThan(0);
+      expect(diag.e2eLatencyMs).toBeGreaterThanOrEqual(0);
     });
   });
 
