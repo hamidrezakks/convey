@@ -1,6 +1,6 @@
 # Convey system architecture
 
-Convey is a standalone, pre-release communication service built with Bun `1.4.3`, Hono, Drizzle, PostgreSQL 18 and BullMQ backed by a Redis-compatible store. The implementation accepts messages durably, dispatches through provider adapters and records delivery events. Design utilities and benchmark results do not establish a throughput or multi-region availability guarantee.
+Convey is a standalone, pre-release communication service built with Bun `1.4.5`, Hono, Drizzle, PostgreSQL 18 and BullMQ backed by a Redis-compatible store. The implementation accepts messages durably, dispatches through provider adapters and records delivery events. Design utilities and benchmark results do not establish a throughput or multi-region availability guarantee.
 
 ## Runtime boundaries
 
