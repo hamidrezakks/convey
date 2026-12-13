@@ -1,5 +1,10 @@
 package gateway
 
+import (
+	"net/url"
+	"strings"
+)
+
 // routes mirrors the registered non-admin Convey API. Tests enforce inventory parity.
 var routes = map[string][]string{
 	"DELETE": {
@@ -52,4 +57,81 @@ var routes = map[string][]string{
 		"/v1/webhooks/:provider/incoming",
 		"/v1/webhooks/:provider/status",
 	},
+}
+
+func canonical(raw string) (string, error) {
+	path, err := url.PathUnescape(raw)
+	if err != nil {
+		return "", invalid("invalid path")
+	}
+	// Encoded separators/dots and alternate normalization must not bypass route boundaries.
+	if path != raw || strings.Contains(path, "\\") || strings.Contains(path, "//") {
+		return "", invalid("noncanonical path")
+	}
+	path = strings.TrimSuffix(path, "/")
+	for _, s := range strings.Split(path, "/") {
+		if s == "." || s == ".." {
+			return "", invalid("noncanonical path")
+		}
+	}
+	return path, nil
+}
+
+// Compile the inventory once. Static paths use a direct lookup; parameterized
+// routes compare segments without allocating slices on each request.
+type methodRoutes struct {
+	static  map[string]struct{}
+	dynamic [][]string
+}
+
+var compiledRoutes = compileRoutes(routes)
+
+func compileRoutes(inventory map[string][]string) map[string]methodRoutes {
+	compiled := make(map[string]methodRoutes, len(inventory))
+	for method, patterns := range inventory {
+		group := methodRoutes{static: make(map[string]struct{}, len(patterns))}
+		for _, pattern := range patterns {
+			if strings.Contains(pattern, "/:") {
+				group.dynamic = append(group.dynamic, strings.Split(pattern, "/"))
+			} else {
+				group.static[pattern] = struct{}{}
+			}
+		}
+		compiled[method] = group
+	}
+	return compiled
+}
+
+func allowed(method, path string) bool {
+	group := compiledRoutes[method]
+	if _, ok := group.static[path]; ok {
+		return true
+	}
+	for _, segments := range group.dynamic {
+		if matchesRoute(segments, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesRoute(segments []string, path string) bool {
+	for i, expected := range segments {
+		segment, rest, more := strings.Cut(path, "/")
+		if strings.HasPrefix(expected, ":") {
+			if segment == "" {
+				return false
+			}
+		} else if segment != expected {
+			return false
+		}
+		if i == len(segments)-1 {
+			return !more
+		}
+		if !more {
+			return false
+		}
+		path = rest
+	}
+	return false
 }

@@ -4,7 +4,27 @@ An independent Go 1.27.1 service using Fiber 3.5.0 and Uber Fx 1.24.0. Applicati
 
 **The customer API is deliberately abstract.** The real endpoint is not known yet. `internal/customer.Resolver` is the application boundary; the included HTTP implementation is a reference contract, not an assertion about your customer service. Replace `NewResolver`'s Fx provider or adapt `customer.HTTP` when the service contract is available. Both single-user and native bulk lookup are supported. Bulk is the default: concurrent calls can share one customer-service request.
 
-Start with [Using the gateway](USAGE.md) for single/bulk requests, multiple channels, overrides, error handling and Docker usage. For a runnable fake customer service, see [the simulator](SIMULATOR.md).
+Start with [Connecting a customer service](CUSTOMER_SERVICE.md) for runnable sender/API examples and step-by-step configuration. See [Using the gateway](USAGE.md) for single/bulk requests, multiple channels, overrides, error handling and Docker usage. For a runnable fake customer service, see [the simulator](SIMULATOR.md).
+
+## Code structure
+
+The gateway keeps five internal packages with explicit responsibilities:
+
+| Package | Responsibility |
+| --- | --- |
+| `gateway` | Fiber application, request policy, authentication, recipient enrichment, and proxy responses |
+| `customer` | Customer-directory contract, HTTP adapter, scoped batch admission, and worker execution |
+| `jsoncodec` | Sonic JSON encoding/decoding with a shared compatibility and buffer-ownership policy |
+| `outbound` | Bounded HTTP clients and ownership of pooled request/response buffers |
+| `simulator` | Loopback harness, mock services, request helpers, and end-to-end scenarios |
+
+Within `gateway`, `server.go` assembles the HTTP app; `handler.go` coordinates requests. `routes.go`, `headers.go`, `auth.go`, `proxy.go`, and `errors.go` own their respective HTTP policies. `providers.go` constructs dependencies and `lifecycle.go` handles startup and shutdown. Exported Fx providers remain the composition boundary used by both commands and tests.
+
+Recipient processing follows `decodeMessages` → `prepareRecipients` → `resolveRecipients` → `mergeRecipients` → encoding. Payload decoding preserves the caller's envelope and unknown JSON fields. Preparation validates the whole submission before any customer lookup, and merging only fills missing fields. Channel rules live in `recipients.go`.
+
+Route patterns are compiled once from the API inventory. Static paths use direct lookup; parameterized paths compare segments without per-request slice allocations. Run `go test ./internal/gateway -run TestAllowed -bench BenchmarkAllowed -benchmem` to verify the route checks and measure them independently of network latency.
+
+All gateway JSON I/O, including Fiber responses and simulator services, uses Sonic through `internal/jsoncodec`. Its standard-compatible configuration preserves sorted map keys and escaping, validates JSON, and copies decoded strings so pooled upstream buffers can be released safely. `RawMessage` remains a standard-library type alias for lossless unknown fields and large integers. Plain ASCII string fields use a validated fast path with one owned copy; escaped/Unicode strings and other JSON use Sonic. Uncommon scalar strings also receive a standard-library syntax check to reject malformed control bytes accepted by Sonic. Tests keep the standard library as an independent compatibility oracle. Enrichment reuses bounded scratch containers and recipient encoding buffers, clearing request data before reuse. Oversized containers are discarded, and final output owns its storage. See [performance measurements](PERFORMANCE.md#lower-allocation-pressure-2026-10-12) for CPU and allocation comparisons.
 
 ## Run
 

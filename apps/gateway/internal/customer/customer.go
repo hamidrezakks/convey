@@ -3,7 +3,7 @@ package customer
 
 import (
 	"context"
-	"encoding/json"
+	json "github.com/hamidrezakks/convey/apps/gateway/internal/jsoncodec"
 )
 
 type Scope struct {

@@ -2,6 +2,8 @@
 
 Applications call the gateway instead of Convey's API origin. They supply a `userId` and message content. The gateway fills missing recipient addresses through the customer adapter, then sends the request to Convey. Convey still owns routing, delivery status, retries and budgets.
 
+For runnable source files and a complete customer-service setup, see [Connect the gateway to your customer service](CUSTOMER_SERVICE.md).
+
 ## Try it with mock customers
 
 From the repository root:

@@ -149,6 +149,7 @@ func TestBatchChunksAndOwnership(t *testing.T) {
 		if len(ids) > 100 {
 			t.Errorf("oversized lookup %d", len(ids))
 		}
+		time.Sleep(20 * time.Millisecond)
 		return contacts(ids), nil
 	}), time.Second)
 	defer closeBatch(t, b)
@@ -156,9 +157,13 @@ func TestBatchChunksAndOwnership(t *testing.T) {
 	for i := range ids {
 		ids[i] = fmt.Sprint(i)
 	}
+	start := time.Now()
 	out, err := b.Resolve(context.Background(), Scope{}, ids)
 	if err != nil || len(out) != 500 || calls.Load() != 5 {
 		t.Fatalf("%d %d %v", len(out), calls.Load(), err)
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Fatalf("large batch waited for timer or ran sequentially: %s", elapsed)
 	}
 	// Returned JSON must survive scratch reuse and caller mutation.
 	out["0"]["email"][1] = 'X'
