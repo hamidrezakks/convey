@@ -41,11 +41,15 @@ Per Convey's pre-release schema and compatibility policy, no obsolete Elysia com
   - `apps/plugins/package.json`
 - Run `bun install` after editing manifests so `bun.lock` contains zero Elysia or TypeBox packages.
 
-### Router Construction & Trailing-Slash Semantics
+### Router Construction, Route Order, & Trailing-Slash Semantics
 - Instantiate root apps and all controller sub-apps with `strict: false`:
   - Server: `new Hono<AppEnv>({ strict: false })`
   - Plugins: `new Hono<PluginsEnv>({ strict: false })`
 - With `strict: false`, Hono matches both `/v1/messages` and `/v1/messages/` identically while keeping canonical registered route paths free of trailing slashes (e.g., `/v1/messages`, `/v1/batches`, `/v1/suppressions`, `/v1/templates`, `/v1/webhook-subscriptions`, `/v1/dlq`).
+- **Route Registration Order**: Unlike Elysia's static-first radix tree, Hono evaluates overlapping routes in registration order. Controllers MUST register static routes before parameterized siblings:
+  - `apps/server/src/modules/templates/templates.controller.ts`: register `/partials` (`GET`, `POST`) and `/render` (`POST`) before `/:slug`.
+  - `apps/plugins/src/modules/preferences/preferences.controller.ts`: register `/topics`, `/check`, and `/unsubscribe` before `/:recipientId`.
+  - `apps/server/src/modules/admin/admin.controller.ts`: register static `/providers/*` routes (`/providers/catalog`, `/providers/configured`, `/providers/register`, `/providers/test-connection`, `/providers/test-proxy`, `/providers/seed-all`, `/providers/env-export`) before parameterized `/providers/:providerId/*`.
 
 ### CORS Middleware
 - Replace `@elysia/cors` with `cors()` from `hono/cors` in both `apps/server/src/index.ts` and `apps/plugins/src/index.ts`, preserving the existing configuration:
@@ -93,7 +97,7 @@ Standardize all 9 server controllers and 2 plugin controllers as standalone Hono
     idleTimeout: 0,
   });
   ```
-- Setting `idleTimeout: 0` prevents Bun's default 10-second idle timeout from closing long-lived SSE connections on `GET /v1/admin/stream`.
+- Setting `idleTimeout: 0` applies to both `apps/server` (`GET /v1/admin/stream`) and `apps/plugins` (`GET /api/v1/plugins/inbox/:recipientId/feed`) so Bun's default 10-second idle timeout does not close long-lived SSE connections.
 - Update all in-process callers from `.handle(request)` to `.fetch(request)`:
   - `apps/server/tests/admin-api.test.ts`
   - `apps/server/tests/bootstrap-readiness.test.ts`
@@ -138,7 +142,7 @@ Standardize all 9 server controllers and 2 plugin controllers as standalone Hono
 Replace Elysia's `authMiddleware(app)` and per-route `beforeHandle(() => guardApiRequest(...))` hooks with a unified Hono middleware factory `requireAuth(policy)` in `apps/server/src/modules/auth/auth.middleware.ts`:
 
 - `requireAuth('standard')` — used by `messagingController`, `dlqController`, `sandboxController`, and `POST /v1/receipts`:
-  1. Calls `verifyApiAuth(headers)` once.
+  1. Calls `verifyApiAuth(c.req.header())` once (using Hono's `c.req.header()`, which natively returns a lowercase `Record<string, string>`).
   2. Returns `auth.errorResponse` immediately on authentication failure (`401`).
   3. Enforces `authorizeRequest(auth, c.req.method, false)` (`403` on insufficient role).
   4. Allows sandbox-only keys (`auth.sandboxOnly`).
@@ -148,7 +152,7 @@ Replace Elysia's `authMiddleware(app)` and per-route `beforeHandle(() => guardAp
   2. Rejects `auth.sandboxOnly` with `authError(403, 'Sandbox keys cannot access shared configuration resources')`.
   3. Stores `c.set('auth', auth)` and calls `await next()`.
 - `requireAuth('platform')` — used by `adminController`:
-  1. Calls `verifyApiAuth(headers)` once.
+  1. Calls `verifyApiAuth(c.req.header())` once.
   2. Returns `auth.errorResponse` on `401`.
   3. Enforces `authorizeRequest(auth, c.req.method, true)` (blocks `sandboxOnly`, requires `scope === 'platform'`, requires `UserRole.ORG_ADMIN` for non-read methods).
   4. Stores `c.set('auth', auth)` and calls `await next()`.
@@ -162,21 +166,23 @@ Existing helper exports (`verifyApiAuth`, `validateApiKey`, `extractApiKeyFromHe
 ### Plugins Auth Middleware (`pluginAuth`)
 Refactor `pluginAuth` in `apps/plugins/src/auth.ts` as a Hono middleware:
 - Skips auth when `c.req.path.endsWith('/preferences/unsubscribe')`.
-- Calls `resolvePluginIdentity(normalizeHeaders(c.req.raw.headers))` and returns the `Response` directly if authentication fails (`401` or `503`).
+- Calls `resolvePluginIdentity(c.req.header())` (using Hono's `c.req.header()`, which returns a lowercase `Record<string, string>`, since `normalizeHeaders` does not exist in `apps/plugins`) and returns the `Response` directly if authentication fails (`401` or `503`).
 - Rejects sandbox credentials (`403`, `{ error: 'Plugins do not yet support sandbox data' }`).
 - Rejects non-`GET`/`HEAD` requests when role is neither `ORG_ADMIN` nor `DEVELOPER` (`403`, `{ error: 'Read-only credential' }`).
 - Validates `tenantId` and `team` against `pluginIdentity` across both `c.req.query()` and the parsed JSON body (using Hono's `await c.req.json()` inside a `try/catch` for requests with JSON content, leveraging Hono's built-in `bodyCache` so downstream validation does not fail on a consumed `Request` stream). Rejects mismatches with `403` (`{ error: 'Tenant or team mismatch' }`).
 - Stores `c.set('pluginIdentity', pluginIdentity)`.
 
 ### Zod v4 Validation Helpers & Schema Migration
-- Create `apps/server/src/http/validation.ts` (`parseJsonBody`, `parseQuery`) and `apps/plugins/src/validation.ts`:
+- Create `apps/server/src/http/validation.ts` (`parseJsonBody`, `parseQuery`, `readOptionalJson`) and `apps/plugins/src/validation.ts` (`parseJsonBody`, `parseQuery`):
   - `parseJsonBody(c, schema)` reads JSON via `await c.req.json()` inside a `try/catch`; malformed or non-JSON bodies fail cleanly with `400` instead of throwing an unhandled `SyntaxError`.
-  - Runs `schema.safeParse(...)`; on failure, server controllers return `400` with `{ error: { code: 'VALIDATION_ERROR', message, details: formatZodValidationDetails(issues) } }`, and plugin controllers return `400` with `{ success: false, error, details }`.
+  - `readOptionalJson(c)` (`await c.req.json().catch(() => ({}))`) supports `admin.controller.ts` `POST` endpoints that accept optional or empty request bodies (e.g., `/providers/:providerId/circuit`, `/dlq/replay`, `/reports/reconcile`, `/reports/doctor`), distinct from strict `parseJsonBody(c, schema)`.
+  - Runs `schema.safeParse(...)`; on failure, server controllers return `400` with `{ error: { code, message, details } }` (preserving existing controller-specific error codes `INVALID_REQUEST` in `dlq.controller.ts` and `ErrorCode.INVALID_PAYLOAD` on `POST /v1/receipts`, while `messaging.controller.ts` and the converted TypeBox server controllers `batches`, `suppressions`, `templates`, and `webhook-subscriptions` use `VALIDATION_ERROR`), and plugin controllers return `400` with `{ success: false, error, details }`.
   - `parseQuery(c, schema)` parses `c.req.query()` via `schema.safeParse(...)` with the same `400` error envelope on failure.
+  - Query-string booleans (specifically `unreadOnly` in `apps/plugins/src/modules/inbox/inbox.controller.ts`) MUST use Zod v4's `z.stringbool()` (never `z.coerce.boolean()`, which coerces `"false"` to `true`).
 - Convert all remaining Elysia TypeBox (`t.*`) schemas to Zod v4 (`z.*`) schemas:
   - Server: `batches.controller.ts`, `suppressions.controller.ts`, `templates.controller.ts`, `webhook-subscriptions.controller.ts`.
   - Plugins: `inbox.controller.ts`, `preferences.controller.ts`.
-  - Preserve all field constraints, optionality, defaults (`environment: 'production'`, `defaultLocale: 'en-US'`, `publishImmediately: false`, `isMandatory: false`), numeric minimums (`totalCount >= 1`), and URI/string formats.
+  - Preserve all field constraints, optionality, defaults (`environment: 'production'`, `defaultLocale: 'en-US'`, `publishImmediately: false`, `isMandatory: false`), numeric coercions/minimums (`totalCount >= 1`), and URI/string formats.
 - Preserve existing `POST /v1/messages/bulk` bare-array compatibility (`Array.isArray(rawBody) ? { messages: rawBody } : rawBody`).
 
 ### Webhook Raw Body Ingestion
@@ -207,13 +213,14 @@ In `apps/server/src/modules/webhooks/webhooks.controller.ts`:
 - Replace Elysia's `app.wrap(...)` and custom RegExp pattern table with a Hono middleware (`httpMetrics.middleware` created via `createMiddleware` from `hono/factory`):
   - Records `started = performance.now()`, awaits `next()`, and in a `finally` block records:
     - `method`: normalized HTTP method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or `OTHER`).
-    - `path`: resolved from `c.req.matchedRoutes` by selecting the concrete matched route (`isMiddleware` check / excluding middleware patterns like `/*` or `/v1/messages/*` by matching concrete registered handlers via `routePath` or `matchedRoutes` filtering), falling back to `'__unmatched__'` when no route handler matched (e.g., 404 responses).
+    - `path`: resolved from `c.req.matchedRoutes` by filtering concrete route handlers via `r.handler.length < 2` (matching Hono's `inspectRoutes` `isMiddleware` convention where middleware accept `(c, next)` with `length >= 2` and route handlers accept `(c)` or `()` with `length < 2`), taking the last match and falling back to `'__unmatched__'` when no concrete handler matched (e.g., 404 responses). Because Hono populates `c.req.matchedRoutes` before middleware executes, early `401`/`403` returns from `requireAuth` still record the matched route template accurately.
     - `status`: `String(c.res.status)` (which captures `500` when `app.onError` handles a thrown error).
   - Preserves exact Prometheus metric names (`convey_http_requests_total`, `convey_http_request_duration_seconds`), label names (`method`, `path`, `status`), and buckets (`[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]`), preventing query-string cardinality leaks.
 - Update `apps/server/tests/http-metrics.test.ts` to instantiate a Hono app with `app.onError(...)` and verify matched parameterized route labels (`/messages/:id`), `403`, `200`, `500` on thrown errors, `__unmatched__` `404`s, and zero query-string leakage.
 
 ### Route Inventory & Security Test Discovery
 - Update `scripts/qualification/access-inventory.ts` and `apps/server/tests/hardening/security.test.ts` to enumerate routes via `inspectRoutes(app)` from `hono/dev` filtered by `!route.isMiddleware` (deduplicated by `${route.method} ${route.path}` if needed).
+- Update `schemaBodies` keys in `apps/server/tests/hardening/security.test.ts` to canonical non-trailing-slash paths (`/v1/suppressions`, `/v1/templates`, `/v1/webhook-subscriptions`, `/v1/batches`).
 - Regenerate `docs/operations/api-access-matrix.md` via `bun run qualification:access`, updating its generator header to reference Hono route inspection and canonical non-trailing-slash paths.
 
 ---
@@ -228,8 +235,8 @@ In `apps/server/src/modules/webhooks/webhooks.controller.ts`:
   - Server: `{ error: { code: 'NOT_FOUND', message: 'Route not found' } }`
   - Plugins: `{ success: false, error: 'Route not found' }`
 
-### SSE Streaming (`GET /v1/admin/stream`)
-- Retain the native `ReadableStream` SSE response in `apps/server/src/modules/admin/admin.controller.ts` and add a `cancel()` hook on the `ReadableStream` to call `clearInterval(interval)` cleanly whenever the client closes the connection.
+### SSE Streaming (`GET /v1/admin/stream` & `GET /api/v1/plugins/inbox/:recipientId/feed`)
+- Retain the native `ReadableStream` SSE responses in both `apps/server/src/modules/admin/admin.controller.ts` (`GET /v1/admin/stream`) and `apps/plugins/src/modules/inbox/inbox.controller.ts` (`GET /:recipientId/feed`), adding a `cancel()` hook on each `ReadableStream` to call `clearInterval(interval)` cleanly whenever the client closes the connection.
 
 ### ADRs, Docs, Skills, Web UI, Website, & SDK
 - **ADRs**:
