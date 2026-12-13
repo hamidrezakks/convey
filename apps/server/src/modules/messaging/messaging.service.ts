@@ -342,7 +342,7 @@ export async function buildBulkReservations(requests: SendMessageRequest[], isSa
 export async function commitBulkMessagesTransaction(
   messagesToInsert: Array<typeof messages.$inferInsert>,
   outboxToInsert: Array<typeof outbox.$inferInsert>,
-  idempotencyToComplete: Array<{ team: string; idempotencyKey: string }>,
+  idempotencyToComplete: Array<{ team: string; idempotencyKey: string; ownerToken?: string }>,
   isSandbox = false,
 ) {
   try {
@@ -353,7 +353,11 @@ export async function commitBulkMessagesTransaction(
   } catch (err) {
     if (idempotencyToComplete.length > 0) {
       await IdempotencyService.releaseBulk(
-        idempotencyToComplete.map((item) => ({ team: item.team, idempotencyKey: item.idempotencyKey })),
+        idempotencyToComplete.map((item) => ({
+          team: item.team,
+          idempotencyKey: item.idempotencyKey,
+          ownerToken: item.ownerToken,
+        })),
         isSandbox,
       );
     }
@@ -496,18 +500,20 @@ export const MessagingService = {
       requestPayload: unknown;
       messageId: string;
       responsePayload: Record<string, unknown>;
+      ownerToken?: string;
     }> = [];
-    const idempotencyToRelease: Array<{ team: string; idempotencyKey: string }> = [];
+    const idempotencyToRelease: Array<{ team: string; idempotencyKey: string; ownerToken?: string }> = [];
 
     for (let i = 0; i < requests.length; i++) {
       const req = requests[i];
       const res = reservationMap.get(i);
+      const ownerToken = (res?.result as { ownerToken?: string } | undefined)?.ownerToken;
       const itemOutcome = processSingleBulkMessageItem(req, i, res, now, isSandbox);
 
       finalResults[i] = itemOutcome.result;
 
       if (itemOutcome.type === 'validation_error' && req.idempotencyKey) {
-        idempotencyToRelease.push({ team: req.team, idempotencyKey: req.idempotencyKey });
+        idempotencyToRelease.push({ team: req.team, idempotencyKey: req.idempotencyKey, ownerToken });
       } else if (itemOutcome.type === 'valid') {
         messagesToInsert.push(itemOutcome.messageRecord);
         outboxToInsert.push(itemOutcome.outboxRecord);
@@ -519,6 +525,7 @@ export const MessagingService = {
             requestPayload: req,
             messageId: itemOutcome.publicId,
             responsePayload: itemOutcome.responsePayload,
+            ownerToken,
           });
         }
       }
@@ -530,7 +537,13 @@ export const MessagingService = {
 
     if (messagesToInsert.length > 0) {
       await commitBulkMessagesTransaction(messagesToInsert, outboxToInsert, idempotencyToComplete, isSandbox);
-      redisClient.publish('convey:outbox:pending', '0').catch(() => {});
+      const touchedShards = new Set<number>();
+      for (const rec of outboxToInsert) {
+        touchedShards.add(rec.shardId ?? 0);
+      }
+      for (const shardId of touchedShards) {
+        redisClient.publish('convey:outbox:pending', String(shardId)).catch(() => {});
+      }
     }
 
     if (idempotencyToComplete.length > 0) {

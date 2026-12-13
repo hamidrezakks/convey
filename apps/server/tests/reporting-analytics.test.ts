@@ -244,7 +244,7 @@ describe('Reporting & Multi-Dimension Analytics Test Suite', () => {
 
   describe('Admin REST API Endpoints Verification', () => {
     it('GET /v1/admin/reports/overview returns 200 with summary KPIs', async () => {
-      const res = await app.handle(new Request(`http://localhost/v1/admin/reports/overview?teamId=${testTeamA}`));
+      const res = await app.fetch(new Request(`http://localhost/v1/admin/reports/overview?teamId=${testTeamA}`));
       expect(res.status).toBe(200);
       const data = (await res.json()) as ReportingOverviewResponse;
       expect(data.summary).toBeDefined();
@@ -253,7 +253,7 @@ describe('Reporting & Multi-Dimension Analytics Test Suite', () => {
     });
 
     it('GET /v1/admin/reports/teams returns 200 with team list', async () => {
-      const res = await app.handle(new Request(`http://localhost/v1/admin/reports/teams?teamId=${testTeamA}`));
+      const res = await app.fetch(new Request(`http://localhost/v1/admin/reports/teams?teamId=${testTeamA}`));
       expect(res.status).toBe(200);
       const data = (await res.json()) as TeamsReportResponse;
       expect(data.teams).toBeDefined();
@@ -261,14 +261,14 @@ describe('Reporting & Multi-Dimension Analytics Test Suite', () => {
     });
 
     it('GET /v1/admin/reports/categories returns 200 with category list', async () => {
-      const res = await app.handle(new Request(`http://localhost/v1/admin/reports/categories?teamId=${testTeamA}`));
+      const res = await app.fetch(new Request(`http://localhost/v1/admin/reports/categories?teamId=${testTeamA}`));
       expect(res.status).toBe(200);
       const data = (await res.json()) as CategoriesReportResponse;
       expect(data.categories).toBeDefined();
     });
 
     it('GET /v1/admin/reports/campaigns returns 200 with external campaign list', async () => {
-      const res = await app.handle(new Request(`http://localhost/v1/admin/reports/campaigns?search=${testCampaign1}`));
+      const res = await app.fetch(new Request(`http://localhost/v1/admin/reports/campaigns?search=${testCampaign1}`));
       expect(res.status).toBe(200);
       const data = (await res.json()) as CampaignsReportResponse;
       expect(data.campaigns).toBeDefined();
@@ -277,7 +277,7 @@ describe('Reporting & Multi-Dimension Analytics Test Suite', () => {
     });
 
     it('GET /v1/admin/reports/campaigns/:campaignId returns 200 with drilldown details', async () => {
-      const res = await app.handle(new Request(`http://localhost/v1/admin/reports/campaigns/${testCampaign1}`));
+      const res = await app.fetch(new Request(`http://localhost/v1/admin/reports/campaigns/${testCampaign1}`));
       expect(res.status).toBe(200);
       const data = (await res.json()) as CampaignDetailDto;
       expect(data.campaignId).toBe(testCampaign1);
@@ -285,7 +285,7 @@ describe('Reporting & Multi-Dimension Analytics Test Suite', () => {
     });
 
     it('GET /v1/admin/reports/export returns downloadable CSV attachment', async () => {
-      const res = await app.handle(
+      const res = await app.fetch(
         new Request(`http://localhost/v1/admin/reports/export?type=campaigns&format=csv&campaignId=${testCampaign1}`),
       );
       expect(res.status).toBe(200);

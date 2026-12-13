@@ -1,172 +1,154 @@
-import { Elysia, t } from 'elysia';
-import { pluginAuth } from '../../auth';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { type PluginsEnv, pluginAuth } from '../../auth';
+import { parseJsonBody, parseQuery } from '../../validation';
 import { InboxService } from './inbox.service';
 
-export const inboxController = new Elysia({ prefix: '/api/v1/plugins/inbox' })
-  .use(pluginAuth)
-  .post(
-    '/',
-    {
-      body: t.Object({
-        tenantId: t.String(),
-        team: t.String(),
-        recipientId: t.String(),
-        title: t.String(),
-        body: t.String(),
-        ctaUrl: t.Optional(t.String()),
-        iconUrl: t.Optional(t.String()),
-        category: t.Optional(t.String()),
-        data: t.Optional(t.Record(t.String(), t.Any())),
-      }),
-    },
-    async ({ body, set }) => {
-      try {
-        const notification = await InboxService.createNotification(body);
-        set.status = 201;
-        return { success: true, notification };
-      } catch (err: unknown) {
-        set.status = 400;
-        return { success: false, error: (err as Error).message };
-      }
-    },
-  )
-  .get(
-    '/:recipientId',
-    {
-      params: t.Object({
-        recipientId: t.String(),
-      }),
-      query: t.Object({
-        tenantId: t.String(),
-        page: t.Optional(t.Numeric({ default: 1 })),
-        limit: t.Optional(t.Numeric({ default: 20 })),
-        unreadOnly: t.Optional(t.Boolean({ default: false })),
-      }),
-    },
-    async ({ pluginIdentity, params, query }) => {
-      const feed = await InboxService.getFeed({
-        tenantId: query.tenantId,
-        team: (pluginIdentity as { team: string }).team,
-        recipientId: params.recipientId,
-        page: query.page,
-        limit: query.limit,
-        unreadOnly: query.unreadOnly,
-      });
+const CreateInboxSchema = z.object({
+  tenantId: z.string(),
+  team: z.string(),
+  recipientId: z.string(),
+  title: z.string(),
+  body: z.string(),
+  ctaUrl: z.string().optional(),
+  iconUrl: z.string().optional(),
+  category: z.string().optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
 
-      return { success: true, ...feed };
-    },
-  )
-  .patch(
-    '/:recipientId/read',
-    {
-      params: t.Object({
-        recipientId: t.String(),
-      }),
-      body: t.Object({
-        tenantId: t.String(),
-        notificationIds: t.Array(t.String()),
-      }),
-    },
-    async ({ pluginIdentity, params, body }) => {
-      const result = await InboxService.markAsRead(
-        body.tenantId,
-        params.recipientId,
-        body.notificationIds,
-        (pluginIdentity as { team: string }).team,
-      );
+const FeedQuerySchema = z.object({
+  tenantId: z.string(),
+  page: z.coerce.number().default(1),
+  limit: z.coerce.number().default(20),
+  unreadOnly: z.stringbool().default(false),
+});
 
-      return { success: true, ...result };
-    },
-  )
-  .patch(
-    '/:recipientId/read-all',
-    {
-      params: t.Object({
-        recipientId: t.String(),
-      }),
-      body: t.Object({
-        tenantId: t.String(),
-      }),
-    },
-    async ({ pluginIdentity, params, body }) => {
-      const result = await InboxService.markAllAsRead(
-        body.tenantId,
-        params.recipientId,
-        (pluginIdentity as { team: string }).team,
-      );
-      return result;
-    },
-  )
-  .patch(
-    '/:recipientId/archive',
-    {
-      params: t.Object({
-        recipientId: t.String(),
-      }),
-      body: t.Object({
-        tenantId: t.String(),
-        notificationIds: t.Array(t.String()),
-      }),
-    },
-    async ({ pluginIdentity, params, body }) => {
-      const result = await InboxService.archiveNotifications(
-        body.tenantId,
-        params.recipientId,
-        body.notificationIds,
-        (pluginIdentity as { team: string }).team,
-      );
+const NotificationIdsSchema = z.object({
+  tenantId: z.string(),
+  notificationIds: z.array(z.string()),
+});
 
-      return { success: true, ...result };
-    },
-  )
-  .get(
-    '/:recipientId/feed',
-    {
-      params: t.Object({
-        recipientId: t.String(),
-      }),
-      query: t.Object({
-        tenantId: t.String(),
-      }),
-    },
-    async ({ pluginIdentity, params, query }) => {
-      const initialFeed = await InboxService.getFeed({
-        tenantId: query.tenantId,
-        team: (pluginIdentity as { team: string }).team,
-        recipientId: params.recipientId,
-        limit: 10,
-      });
+const TenantBodySchema = z.object({
+  tenantId: z.string(),
+});
 
-      const stream = new ReadableStream({
-        start(controller) {
-          const encoder = new TextEncoder();
+const FeedSseQuerySchema = z.object({
+  tenantId: z.string(),
+});
 
-          // Connected event
-          controller.enqueue(
-            encoder.encode(`event: connected\ndata: ${JSON.stringify({ unreadCount: initialFeed.unreadCount })}\n\n`),
-          );
+export const inboxController = new Hono<PluginsEnv>({ strict: false })
+  .use('*', pluginAuth)
+  .post('/', async (c) => {
+    const parsed = await parseJsonBody(c, CreateInboxSchema);
+    if (!parsed.ok) return parsed.response;
 
-          // Initial items
-          for (const item of initialFeed.items) {
-            controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(item)}\n\n`));
+    try {
+      const notification = await InboxService.createNotification(parsed.data);
+      return c.json({ success: true, notification }, 201);
+    } catch (err: unknown) {
+      return c.json({ success: false, error: (err as Error).message }, 400);
+    }
+  })
+  .get('/:recipientId', async (c) => {
+    const parsed = parseQuery(c, FeedQuerySchema);
+    if (!parsed.ok) return parsed.response;
+
+    const identity = c.get('pluginIdentity');
+    const feed = await InboxService.getFeed({
+      tenantId: parsed.data.tenantId,
+      team: (identity as { team: string }).team,
+      recipientId: c.req.param('recipientId'),
+      page: parsed.data.page,
+      limit: parsed.data.limit,
+      unreadOnly: parsed.data.unreadOnly,
+    });
+
+    return c.json({ success: true, ...feed });
+  })
+  .patch('/:recipientId/read', async (c) => {
+    const parsed = await parseJsonBody(c, NotificationIdsSchema);
+    if (!parsed.ok) return parsed.response;
+
+    const identity = c.get('pluginIdentity');
+    const result = await InboxService.markAsRead(
+      parsed.data.tenantId,
+      c.req.param('recipientId'),
+      parsed.data.notificationIds,
+      (identity as { team: string }).team,
+    );
+
+    return c.json({ success: true, ...result });
+  })
+  .patch('/:recipientId/read-all', async (c) => {
+    const parsed = await parseJsonBody(c, TenantBodySchema);
+    if (!parsed.ok) return parsed.response;
+
+    const identity = c.get('pluginIdentity');
+    const result = await InboxService.markAllAsRead(
+      parsed.data.tenantId,
+      c.req.param('recipientId'),
+      (identity as { team: string }).team,
+    );
+    return c.json(result);
+  })
+  .patch('/:recipientId/archive', async (c) => {
+    const parsed = await parseJsonBody(c, NotificationIdsSchema);
+    if (!parsed.ok) return parsed.response;
+
+    const identity = c.get('pluginIdentity');
+    const result = await InboxService.archiveNotifications(
+      parsed.data.tenantId,
+      c.req.param('recipientId'),
+      parsed.data.notificationIds,
+      (identity as { team: string }).team,
+    );
+
+    return c.json({ success: true, ...result });
+  })
+  .get('/:recipientId/feed', async (c) => {
+    const parsed = parseQuery(c, FeedSseQuerySchema);
+    if (!parsed.ok) return parsed.response;
+
+    const identity = c.get('pluginIdentity');
+    const initialFeed = await InboxService.getFeed({
+      tenantId: parsed.data.tenantId,
+      team: (identity as { team: string }).team,
+      recipientId: c.req.param('recipientId'),
+      limit: 10,
+    });
+
+    let interval: ReturnType<typeof setInterval> | undefined;
+
+    const stream = new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+
+        controller.enqueue(
+          encoder.encode(`event: connected\ndata: ${JSON.stringify({ unreadCount: initialFeed.unreadCount })}\n\n`),
+        );
+
+        for (const item of initialFeed.items) {
+          controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(item)}\n\n`));
+        }
+
+        interval = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(`event: ping\ndata: ${JSON.stringify({ time: Date.now() })}\n\n`));
+          } catch {
+            if (interval) clearInterval(interval);
           }
+        }, 10000);
+      },
+      cancel() {
+        if (interval) clearInterval(interval);
+      },
+    });
 
-          const interval = setInterval(() => {
-            try {
-              controller.enqueue(encoder.encode(`event: ping\ndata: ${JSON.stringify({ time: Date.now() })}\n\n`));
-            } catch {
-              clearInterval(interval);
-            }
-          }, 10000);
-        },
-      });
-
-      return new Response(stream, {
-        headers: {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
-        },
-      });
-    },
-  );
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
+    });
+  });

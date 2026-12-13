@@ -72,7 +72,7 @@ describe('Bootstrap, Provider Setup & Readiness Suite', () => {
   });
 
   test('GET /health returns HTTP 200 and readiness status metadata', async () => {
-    const response = await app.handle(new Request('http://localhost/health'));
+    const response = await app.fetch(new Request('http://localhost/health'));
     expect(response.status).toBe(200);
 
     const json = (await response.json()) as Record<string, unknown>;
@@ -82,7 +82,7 @@ describe('Bootstrap, Provider Setup & Readiness Suite', () => {
   });
 
   test('GET /health/readiness returns detailed readiness report', async () => {
-    const response = await app.handle(new Request('http://localhost/health/readiness'));
+    const response = await app.fetch(new Request('http://localhost/health/readiness'));
     expect(response.status).toBe(200);
 
     const json = (await response.json()) as Record<string, unknown>;
@@ -92,7 +92,7 @@ describe('Bootstrap, Provider Setup & Readiness Suite', () => {
   });
 
   test('GET /health/liveness returns HTTP 200 alive status', async () => {
-    const response = await app.handle(new Request('http://localhost/health/liveness'));
+    const response = await app.fetch(new Request('http://localhost/health/liveness'));
     expect(response.status).toBe(200);
 
     const json = (await response.json()) as Record<string, unknown>;

@@ -6,7 +6,7 @@ type ApiResponse = Record<string, unknown>;
 
 describe('Convey Admin & Telemetry API Test Suite', () => {
   it('GET /v1/admin/overview returns planetary metrics and subsystem health', async () => {
-    const response = await app.handle(new Request('http://localhost:3000/v1/admin/overview'));
+    const response = await app.fetch(new Request('http://localhost:3000/v1/admin/overview'));
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as ApiResponse;
@@ -20,7 +20,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('GET /v1/admin/telemetry/live returns real-time live snapshot', async () => {
-    const response = await app.handle(new Request('http://localhost:3000/v1/admin/telemetry/live'));
+    const response = await app.fetch(new Request('http://localhost:3000/v1/admin/telemetry/live'));
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as ApiResponse;
@@ -33,7 +33,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('GET /v1/admin/messages lists messages with pagination and filtering', async () => {
-    const response = await app.handle(new Request('http://localhost:3000/v1/admin/messages?page=1&limit=10'));
+    const response = await app.fetch(new Request('http://localhost:3000/v1/admin/messages?page=1&limit=10'));
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as ApiResponse;
@@ -44,7 +44,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('GET /v1/admin/messages/:id returns message detail with W3C distributed trace spans', async () => {
-    const response = await app.handle(
+    const response = await app.fetch(
       new Request('http://localhost:3000/v1/admin/messages/msg_01JAX71R1234567890ABCDEFGH'),
     );
     expect(response.status).toBe(200);
@@ -58,7 +58,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('GET /v1/admin/providers returns full matrix of providers', async () => {
-    const response = await app.handle(new Request('http://localhost:3000/v1/admin/providers'));
+    const response = await app.fetch(new Request('http://localhost:3000/v1/admin/providers'));
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as ProviderHealthDto[];
@@ -71,7 +71,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('POST /v1/admin/providers/:providerId/circuit overrides circuit breaker state', async () => {
-    const response = await app.handle(
+    const response = await app.fetch(
       new Request('http://localhost:3000/v1/admin/providers/twilio-sms/circuit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -86,7 +86,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('POST /v1/admin/dlq/replay simulates dry-run replay with blast radius estimation', async () => {
-    const response = await app.handle(
+    const response = await app.fetch(
       new Request('http://localhost:3000/v1/admin/dlq/replay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -103,7 +103,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
 
   it('GET /v1/admin/suppressions & POST /v1/admin/suppressions manage recipient suppressions', async () => {
     // Add suppression
-    const addRes = await app.handle(
+    const addRes = await app.fetch(
       new Request('http://localhost:3000/v1/admin/suppressions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -120,20 +120,20 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
     expect(created.id).toBeDefined();
 
     // List suppressions
-    const listRes = await app.handle(new Request('http://localhost:3000/v1/admin/suppressions'));
+    const listRes = await app.fetch(new Request('http://localhost:3000/v1/admin/suppressions'));
     expect(listRes.status).toBe(200);
     const listBody = (await listRes.json()) as ApiResponse[];
     expect(listBody).toBeInstanceOf(Array);
 
     // Delete suppression
-    const delRes = await app.handle(
+    const delRes = await app.fetch(
       new Request(`http://localhost:3000/v1/admin/suppressions/${created.id}`, { method: 'DELETE' }),
     );
     expect(delRes.status).toBe(200);
   });
 
   it('POST /v1/admin/composer/send-test accepts test sandbox message', async () => {
-    const response = await app.handle(
+    const response = await app.fetch(
       new Request('http://localhost:3000/v1/admin/composer/send-test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -152,7 +152,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
   });
 
   it('GET /v1/admin/providers/catalog returns turnkey provider catalog with required env vars', async () => {
-    const response = await app.handle(new Request('http://localhost:3000/v1/admin/providers/catalog'));
+    const response = await app.fetch(new Request('http://localhost:3000/v1/admin/providers/catalog'));
     expect(response.status).toBe(200);
 
     const catalog = (await response.json()) as ApiResponse[];
@@ -168,14 +168,14 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
 
   it('GET /v1/admin/providers/configured & POST /v1/admin/providers/register manage provider configs', async () => {
     // 1. List active configs
-    const listRes = await app.handle(new Request('http://localhost:3000/v1/admin/providers/configured'));
+    const listRes = await app.fetch(new Request('http://localhost:3000/v1/admin/providers/configured'));
     expect(listRes.status).toBe(200);
     const configured = (await listRes.json()) as ApiResponse[];
     expect(configured).toBeInstanceOf(Array);
     expect(configured.length).toBeGreaterThan(0);
 
     // 2. Register or update provider
-    const regRes = await app.handle(
+    const regRes = await app.fetch(
       new Request('http://localhost:3000/v1/admin/providers/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -199,7 +199,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
     expect((registered.credentialsMasked as ApiResponse).RESEND_API_KEY).toBeDefined();
 
     // 3. Test Connection
-    const testRes = await app.handle(
+    const testRes = await app.fetch(
       new Request('http://localhost:3000/v1/admin/providers/test-connection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -215,7 +215,7 @@ describe('Convey Admin & Telemetry API Test Suite', () => {
     expect(testBody.latencyMs).toBeNull();
 
     // 4. Export .env Vault
-    const exportRes = await app.handle(new Request('http://localhost:3000/v1/admin/providers/env-export'));
+    const exportRes = await app.fetch(new Request('http://localhost:3000/v1/admin/providers/env-export'));
     expect(exportRes.status).toBe(200);
     const envBody = (await exportRes.json()) as ApiResponse;
     expect(String(envBody.envFileContent)).toContain('RESEND_API_KEY=');

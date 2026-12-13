@@ -1,6 +1,6 @@
 # Convey developer and architecture wiki
 
-Convey is a pre-release communication service built with Bun, Elysia, PostgreSQL 18 and BullMQ with a Redis-compatible queue store. The repository includes an operator console, optional inbox/preferences plugins, TypeScript/Go/Python SDKs, and an optional Go recipient gateway.
+Convey is a pre-release communication service built with Bun, Hono, PostgreSQL 18 and BullMQ with a Redis-compatible queue store. The repository includes an operator console, optional inbox/preferences plugins, TypeScript/Go/Python SDKs, and an optional Go recipient gateway.
 
 Start with the [root README](../README.md) for authenticated setup and the [V1 contract candidate](../docs/operations/v1-contracts.md) for supported claims and limitations. Acceptance is not delivery. Provider catalog entries and local benchmark results do not establish live-provider certification, a production SLA or multi-region correctness.
 

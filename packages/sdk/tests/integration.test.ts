@@ -28,10 +28,10 @@ describe('SDK Live Integration with Convey Server Routes', () => {
     await queryClient`DELETE FROM tenants WHERE id=${tenantId}`;
   });
 
-  // Custom fetch delegating directly to Elysia in-memory app handler
-  const elysiaFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  // Custom fetch delegating directly to Hono in-memory app handler
+  const honoFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const req = new Request(input.toString(), init);
-    return app.handle(req);
+    return app.fetch(req);
   };
 
   const client = new Convey({
@@ -39,16 +39,16 @@ describe('SDK Live Integration with Convey Server Routes', () => {
     teamId: team,
     baseUrl: 'http://localhost:3000',
     isSandbox: true,
-    fetch: elysiaFetch as unknown as typeof fetch,
+    fetch: honoFetch as unknown as typeof fetch,
   });
 
   const operator = new Convey({
     apiKey: adminKey,
     baseUrl: 'http://localhost:3000',
-    fetch: elysiaFetch as unknown as typeof fetch,
+    fetch: honoFetch as unknown as typeof fetch,
   });
 
-  it('should accept message dispatch through real Elysia router', async () => {
+  it('should accept message dispatch through real Hono router', async () => {
     const result = await client.messages.send({
       channel: Channel.EMAIL,
       recipient: 'integration@test.com',

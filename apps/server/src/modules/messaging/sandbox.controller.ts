@@ -1,18 +1,17 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
-import { Elysia } from 'elysia';
+import { Hono } from 'hono';
 import { db } from '../../db';
 import { messages } from '../../db/schema';
-import { SandboxDocs } from '../../openapi';
-import { authMiddleware } from '../auth/auth.middleware';
+import type { AppEnv } from '../../http/env';
+import { SandboxDocs, withOpenApi } from '../../openapi';
+import { requireAuth } from '../auth/auth.middleware';
 
-export const sandboxController = new Elysia({ prefix: '/v1/sandbox' })
-  .use(authMiddleware)
+export const sandboxController = new Hono<AppEnv>({ strict: false })
+  .use('*', requireAuth('standard'))
   .get(
     '/messages',
-    {
-      detail: SandboxDocs.listMessages,
-    },
-    async ({ auth }) => {
+    withOpenApi(SandboxDocs.listMessages, async (c) => {
+      const auth = c.get('auth');
       const now = new Date();
       const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400 * 1000);
       const sandboxMsgs = await db
@@ -28,17 +27,13 @@ export const sandboxController = new Elysia({ prefix: '/v1/sandbox' })
         )
         .limit(100);
 
-      return {
-        messages: sandboxMsgs,
-      };
-    },
+      return c.json({ messages: sandboxMsgs });
+    }),
   )
   .delete(
     '/messages',
-    {
-      detail: SandboxDocs.deleteMessages,
-    },
-    async ({ auth }) => {
+    withOpenApi(SandboxDocs.deleteMessages, async (c) => {
+      const auth = c.get('auth');
       const now = new Date();
       const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400 * 1000);
       const result = await db
@@ -53,9 +48,6 @@ export const sandboxController = new Elysia({ prefix: '/v1/sandbox' })
         )
         .returning({ id: messages.id });
 
-      return {
-        success: true,
-        count: result.length,
-      };
-    },
+      return c.json({ success: true, count: result.length });
+    }),
   );

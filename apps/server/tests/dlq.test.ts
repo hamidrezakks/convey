@@ -41,7 +41,7 @@ describe('Dead Letter Queue (DLQ) & Replay Engine', () => {
   });
 
   it('exposes GET /v1/dlq endpoint', async () => {
-    const response = await app.handle(new Request(`http://localhost/v1/dlq?team=${testTeam}`));
+    const response = await app.fetch(new Request(`http://localhost/v1/dlq?team=${testTeam}`));
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as { total: number; items: Array<{ messageId: string }> };
@@ -50,7 +50,7 @@ describe('Dead Letter Queue (DLQ) & Replay Engine', () => {
   });
 
   it('replays failed message via POST /v1/dlq/replay endpoint', async () => {
-    const response = await app.handle(
+    const response = await app.fetch(
       new Request('http://localhost/v1/dlq/replay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

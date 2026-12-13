@@ -56,8 +56,9 @@ func New() *Client {
 	c := &Client{clients: make(map[int]*fiberclient.Client, 3)}
 	for _, limit := range []int{AuthLimit, CustomerLimit, ProxyLimit} {
 		c.clients[limit] = fiberclient.NewWithClient(&fasthttp.Client{
-			MaxConnsPerHost: 128, MaxIdleConnDuration: 90 * time.Second,
-			ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second,
+			MaxConnsPerHost: 512, MaxIdleConnDuration: 90 * time.Second,
+			MaxConnWaitTimeout: 500 * time.Millisecond,
+			ReadTimeout:        15 * time.Second, WriteTimeout: 15 * time.Second,
 			MaxResponseBodySize: limit, MaxIdemponentCallAttempts: 1,
 			DisablePathNormalizing: true, NoDefaultUserAgentHeader: true,
 			DialTimeout: func(addr string, timeout time.Duration) (netConn net.Conn, err error) {

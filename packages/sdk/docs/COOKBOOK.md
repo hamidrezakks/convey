@@ -6,7 +6,7 @@ A comprehensive collection of production-grade architectural recipes, framework 
 
 ## Table of Contents
 1. [Next.js App Router (14/15) & Server Actions](#1-nextjs-app-router-1415--server-actions)
-2. [Elysia & Bun Microservices](#2-elysia--bun-microservices)
+2. [Hono & Bun Microservices](#2-hono--bun-microservices)
 3. [Express.js & Fastify API Gateways](#3-expressjs--fastify-api-gateways)
 4. [Cloudflare Workers & Edge Runtimes](#4-cloudflare-workers--edge-runtimes)
 5. [AWS Lambda & Background Workers](#5-aws-lambda--background-workers)
@@ -122,12 +122,13 @@ export async function POST(req: Request) {
 
 ---
 
-## 2. Elysia & Bun Microservices
+## 2. Hono & Bun Microservices
 
 ### High-Throughput Service Controller
 
 ```typescript
-import { Elysia, t } from 'elysia';
+import { Hono } from 'hono';
+import { z } from 'zod';
 import { Convey } from '@convey/sdk';
 
 const convey = new Convey({
@@ -135,53 +136,53 @@ const convey = new Convey({
   baseUrl: process.env.CONVEY_API_URL || 'http://localhost:3000',
 });
 
-export const notificationService = new Elysia({ prefix: '/api/v1' })
-  .post(
-    '/send-sms-otp',
-    async ({ body, set }) => {
-      const result = await convey.messages.send({
-        channel: 'SMS',
-        recipient: body.phone,
-        priority: 'CRITICAL',
-        content: {
-          body: `Your one-time authentication code is: ${body.otp}`,
-        },
-        category: 'SECURITY',
-      });
+const SendSmsOtpSchema = z.object({
+  phone: z.string(),
+  otp: z.string(),
+});
 
-      set.status = 202;
-      return {
+export const notificationService = new Hono()
+  .basePath('/api/v1')
+  .post('/send-sms-otp', async (c) => {
+    const parsed = SendSmsOtpSchema.safeParse(await c.req.json());
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid payload', details: parsed.error.issues }, 400);
+    }
+
+    const result = await convey.messages.send({
+      channel: 'SMS',
+      recipient: parsed.data.phone,
+      priority: 'CRITICAL',
+      content: {
+        body: `Your one-time authentication code is: ${parsed.data.otp}`,
+      },
+      category: 'SECURITY',
+    });
+
+    return c.json(
+      {
         success: true,
         messageId: result.publicId,
         state: result.status,
-      };
-    },
-    {
-      body: t.Object({
-        phone: t.String(),
-        otp: t.String(),
-      }),
-    },
-  )
-  .post(
-    '/webhooks/convey',
-    async ({ request, set }) => {
-      const signature = request.headers.get('x-convey-signature') || '';
-      const rawPayload = await request.text();
+      },
+      202,
+    );
+  })
+  .post('/webhooks/convey', async (c) => {
+    const signature = c.req.header('x-convey-signature') || '';
+    const rawPayload = await c.req.text();
 
-      try {
-        const event = await Convey.webhooks.constructEvent(
-          rawPayload,
-          signature,
-          process.env.CONVEY_WEBHOOK_SECRET!,
-        );
-        return { ok: true, eventId: event.id };
-      } catch (err) {
-        set.status = 403;
-        return { error: (err as Error).message };
-      }
-    },
-  );
+    try {
+      const event = await Convey.webhooks.constructEvent(
+        rawPayload,
+        signature,
+        process.env.CONVEY_WEBHOOK_SECRET!,
+      );
+      return c.json({ ok: true, eventId: event.id });
+    } catch (err) {
+      return c.json({ error: (err as Error).message }, 403);
+    }
+  });
 ```
 
 ---

@@ -15,7 +15,6 @@ on:
       - 'scripts/deploy-website'
       - 'scripts/extract-website.py'
       - 'scripts/tests/test_*website.py'
-      - 'scripts/patch-openapi.ts'
       - '.github/workflows/website.yml'
   pull_request:
     branches: [main]
@@ -32,7 +31,6 @@ on:
       - 'scripts/deploy-website'
       - 'scripts/extract-website.py'
       - 'scripts/tests/test_*website.py'
-      - 'scripts/patch-openapi.ts'
       - '.github/workflows/website.yml'
   workflow_dispatch:
 permissions:

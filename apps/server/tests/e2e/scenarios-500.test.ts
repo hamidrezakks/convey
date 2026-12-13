@@ -303,12 +303,22 @@ describe('Convey Comprehensive E2E Test Suite (500 Scenarios)', () => {
     }
 
     it('Client delivery receipt ingestion (POST /v1/receipts)', async () => {
+      const sendRes = await app.fetch(
+        new Request('http://localhost:3000/v1/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(generateRealisticSendMessageRequest(501)),
+        }),
+      );
+      expect(sendRes.status).toBe(202);
+      const { messageId } = (await sendRes.json()) as { messageId: string };
+
       const receiptRes = await app.fetch(
         new Request('http://localhost:3000/v1/receipts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messageId: 'msg_01JYQ81NE7XK47PAV6MQR2P9NK',
+            messageId,
             event: 'delivered',
             channel: 'fcm',
             receivedAt: new Date().toISOString(),

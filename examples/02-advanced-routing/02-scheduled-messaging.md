@@ -32,7 +32,7 @@ curl -i -X POST http://localhost:3000/v1/messages \
         "channel": "email",
         "content": {
           "subject": "Webinar starting in 15 minutes!",
-          "text": "Your webinar 'Scaling Microservices with Bun & Elysia' starts at 6:40 PM. Join link: https://meet.example.com/xyz"
+          "text": "Your webinar 'Scaling Microservices with Bun & Hono' starts at 6:40 PM. Join link: https://meet.example.com/xyz"
         }
       }
     ]

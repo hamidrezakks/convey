@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { queryClient } from '../src/db';
+import { eq } from 'drizzle-orm';
+import { db, queryClient } from '../src/db';
+import { messages } from '../src/db/schema';
 import { app } from '../src/index';
 import { Channel, MessagePriority } from '../src/modules/messaging/messaging.types';
+import { type EncryptedPayload, payloadEncryptionManager } from '../src/utils/payload-encryption';
 import { createFreshTestDb } from './helpers/fresh-db-runner';
 
 describe('DLQ Mutated Replay & Sandbox Station API', () => {
@@ -9,7 +12,7 @@ describe('DLQ Mutated Replay & Sandbox Station API', () => {
     const freshDb = await createFreshTestDb();
 
     // 1. Create message
-    const sendRes = await app.handle(
+    const sendRes = await app.fetch(
       new Request('http://localhost/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -33,7 +36,7 @@ describe('DLQ Mutated Replay & Sandbox Station API', () => {
     await queryClient`UPDATE messages SET state = 'failed', completed_at = now() WHERE public_id = ${messageId} AND created_at >= now() - interval '1 hour'`;
 
     // 2. Perform dry-run mutated replay
-    const dryRunRes = await app.handle(
+    const dryRunRes = await app.fetch(
       new Request('http://localhost/v1/dlq/replay-mutated', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,7 +62,7 @@ describe('DLQ Mutated Replay & Sandbox Station API', () => {
     expect(dryRunBody.dryRunResults[0].simulatedProvider).toBe('sandbox');
 
     // 3. Perform live mutated replay
-    const replayRes = await app.handle(
+    const replayRes = await app.fetch(
       new Request('http://localhost/v1/dlq/replay-mutated', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -78,6 +81,15 @@ describe('DLQ Mutated Replay & Sandbox Station API', () => {
     const replayBody = (await replayRes.json()) as { replayedCount: number; messageIds: string[] };
     expect(replayBody.replayedCount).toBe(1);
     expect(replayBody.messageIds).toContain(messageId);
+
+    const [updatedMsg] = await db.select().from(messages).where(eq(messages.publicId, messageId));
+    const envelope = (updatedMsg?.metadata as { _encryptedEnvelope?: EncryptedPayload } | undefined)
+      ?._encryptedEnvelope;
+    expect(envelope).toBeDefined();
+    const decrypted = await payloadEncryptionManager.decryptPayload<{ recipients: { email: string } }>(
+      envelope as EncryptedPayload,
+    );
+    expect(decrypted.recipients.email).toBe('corrected.email@valid.com');
 
     await freshDb.cleanup();
   });

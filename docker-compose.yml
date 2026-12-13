@@ -100,7 +100,7 @@ services:
           - mock-gateway
 
   # ----------------------------------------------------------------------------
-  # 4. Convey Server (Elysia HTTP Gateway & Autonomous Worker Engine)
+  # 4. Convey Server (Hono HTTP Gateway & Autonomous Worker Engine)
   # ----------------------------------------------------------------------------
   convey-server:
     build:

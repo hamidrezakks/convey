@@ -13,7 +13,7 @@ Convey is structured as a high-performance **Bun Workspace Monorepo**:
 ```text
 convey/
 ├── apps/
-│   ├── server/               # @convey/server: High-Throughput Elysia API & BullMQ Workers
+│   ├── server/               # @convey/server: High-Throughput Hono API & BullMQ Workers
 │   │   ├── src/
 │   │   │   ├── modules/admin/ # Admin REST & Telemetry Control Plane APIs
 │   │   │   ├── modules/messaging/

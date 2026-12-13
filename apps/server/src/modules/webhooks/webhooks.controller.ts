@@ -1,8 +1,8 @@
-import type { Elysia } from 'elysia';
-import { WebhooksDocs } from '../../openapi';
-import { normalizeHeaders } from '../../utils/http';
-import { TraceContext } from '../../utils/trace-context';
-import { guardApiRequest, verifyApiAuth } from '../auth/auth.middleware';
+import { Hono } from 'hono';
+import type { AppEnv } from '../../http/env';
+import { parseJsonBody } from '../../http/validation';
+import { WebhooksDocs, withOpenApi } from '../../openapi';
+import { requireAuth } from '../auth/auth.middleware';
 import type { TenantScope } from '../auth/tenant-scope';
 import { jsonErrorResponse, jsonResponse } from '../messaging/messaging.controller';
 import { ClientReceiptSchema, ErrorCode, WebhookStatus } from '../messaging/messaging.types';
@@ -38,182 +38,123 @@ function handleHubChallengeVerification(provider: string, query: Record<string, 
   return new Response('Forbidden', { status: 403 });
 }
 
-export function webhooksController(app: Elysia) {
-  return (
-    app
-      // --- Meta / WhatsApp Webhook Handshake Verification (GET) ---
-      .get(
-        '/v1/webhooks/:provider',
-        { detail: WebhooksDocs.hubHandshake },
-        ({ params, query }: { params: { provider: string }; query?: Record<string, string | undefined> }) => {
-          return handleHubChallengeVerification(params.provider, query || {});
-        },
-      )
-      .get(
-        '/v1/webhooks/:provider/status',
-        { detail: WebhooksDocs.hubStatusHandshake },
-        ({ params, query }: { params: { provider: string }; query?: Record<string, string | undefined> }) => {
-          return handleHubChallengeVerification(params.provider, query || {});
-        },
-      )
-      .get(
-        '/v1/webhooks/:provider/incoming',
-        { detail: WebhooksDocs.hubIncomingHandshake },
-        ({ params, query }: { params: { provider: string }; query?: Record<string, string | undefined> }) => {
-          return handleHubChallengeVerification(params.provider, query || {});
-        },
-      )
-      .get(
-        '/v1/webhooks/:provider/inbound',
-        { detail: WebhooksDocs.hubInboundHandshake },
-        ({ params, query }: { params: { provider: string }; query?: Record<string, string | undefined> }) => {
-          return handleHubChallengeVerification(params.provider, query || {});
-        },
-      )
+export const webhooksController = new Hono<AppEnv>({ strict: false })
+  // --- Meta / WhatsApp Webhook Handshake Verification (GET) ---
+  .get(
+    '/webhooks/:provider',
+    withOpenApi(WebhooksDocs.hubHandshake, (c) => {
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
+    }),
+  )
+  .get(
+    '/webhooks/:provider/status',
+    withOpenApi(WebhooksDocs.hubStatusHandshake, (c) => {
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
+    }),
+  )
+  .get(
+    '/webhooks/:provider/incoming',
+    withOpenApi(WebhooksDocs.hubIncomingHandshake, (c) => {
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
+    }),
+  )
+  .get(
+    '/webhooks/:provider/inbound',
+    withOpenApi(WebhooksDocs.hubInboundHandshake, (c) => {
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
+    }),
+  )
 
-      // --- Dedicated WhatsApp Status Webhook (Delivery / Read / Failure Receipts) ---
-      .post(
-        '/v1/webhooks/:provider/status',
-        { parse: 'text', detail: WebhooksDocs.ingestStatus },
-        async ({
-          params,
-          body,
-          headers,
-          request,
-        }: {
-          params: { provider: string };
-          body: unknown;
-          headers?: Record<string, string | undefined>;
-          request?: Request;
-        }) => {
-          const rawHeaders = normalizeHeaders(headers || {});
-          const result = await WebhooksService.ingestWebhook(
-            params.provider,
-            body,
-            rawHeaders,
-            request,
-            WebhookFlowType.STATUS,
-          );
-          return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
-        },
-      )
+  // --- Dedicated WhatsApp Status Webhook (Delivery / Read / Failure Receipts) ---
+  .post(
+    '/webhooks/:provider/status',
+    withOpenApi(WebhooksDocs.ingestStatus, async (c) => {
+      const rawBody = await c.req.text();
+      const result = await WebhooksService.ingestWebhook(
+        c.req.param('provider') ?? '',
+        rawBody,
+        c.req.header(),
+        c.req.raw,
+        WebhookFlowType.STATUS,
+      );
+      return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
+    }),
+  )
 
-      // --- Dedicated WhatsApp Incoming Messages (2-Way Session Customer Replies) ---
-      .post(
-        '/v1/webhooks/:provider/incoming',
-        { parse: 'text', detail: WebhooksDocs.ingestIncoming },
-        async ({
-          params,
-          body,
-          headers,
-          request,
-        }: {
-          params: { provider: string };
-          body: unknown;
-          headers?: Record<string, string | undefined>;
-          request?: Request;
-        }) => {
-          const rawHeaders = normalizeHeaders(headers || {});
-          const result = await WebhooksService.ingestWebhook(
-            params.provider,
-            body,
-            rawHeaders,
-            request,
-            WebhookFlowType.INCOMING,
-          );
-          return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
-        },
-      )
+  // --- Dedicated WhatsApp Incoming Messages (2-Way Session Customer Replies) ---
+  .post(
+    '/webhooks/:provider/incoming',
+    withOpenApi(WebhooksDocs.ingestIncoming, async (c) => {
+      const rawBody = await c.req.text();
+      const result = await WebhooksService.ingestWebhook(
+        c.req.param('provider') ?? '',
+        rawBody,
+        c.req.header(),
+        c.req.raw,
+        WebhookFlowType.INCOMING,
+      );
+      return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
+    }),
+  )
 
-      // Inbound alias for WhatsApp incoming
-      .post(
-        '/v1/webhooks/:provider/inbound',
-        { parse: 'text', detail: WebhooksDocs.ingestInboundAlias },
-        async ({
-          params,
-          body,
-          headers,
-          request,
-        }: {
-          params: { provider: string };
-          body: unknown;
-          headers?: Record<string, string | undefined>;
-          request?: Request;
-        }) => {
-          const rawHeaders = normalizeHeaders(headers || {});
-          const result = await WebhooksService.ingestWebhook(
-            params.provider,
-            body,
-            rawHeaders,
-            request,
-            WebhookFlowType.INCOMING,
-          );
-          return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
-        },
-      )
+  // Inbound alias for WhatsApp incoming
+  .post(
+    '/webhooks/:provider/inbound',
+    withOpenApi(WebhooksDocs.ingestInboundAlias, async (c) => {
+      const rawBody = await c.req.text();
+      const result = await WebhooksService.ingestWebhook(
+        c.req.param('provider') ?? '',
+        rawBody,
+        c.req.header(),
+        c.req.raw,
+        WebhookFlowType.INCOMING,
+      );
+      return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
+    }),
+  )
 
-      // --- Unified Inbound Provider Webhook (SendGrid, Twilio, Resend, Cequens, Infobip, etc.) ---
-      .post(
-        '/v1/webhooks/:provider',
-        { parse: 'text', detail: WebhooksDocs.ingestProviderWebhook },
-        async ({
-          params,
-          body,
-          headers,
-          request,
-        }: {
-          params: { provider: string };
-          body: unknown;
-          headers?: Record<string, string | undefined>;
-          request?: Request;
-        }) => {
-          const rawHeaders = normalizeHeaders(headers || {});
-          const result = await WebhooksService.ingestWebhook(params.provider, body, rawHeaders, request);
-          return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
-        },
-      )
+  // --- Unified Inbound Provider Webhook (SendGrid, Twilio, Resend, Cequens, Infobip, etc.) ---
+  .post(
+    '/webhooks/:provider',
+    withOpenApi(WebhooksDocs.ingestProviderWebhook, async (c) => {
+      const rawBody = await c.req.text();
+      const result = await WebhooksService.ingestWebhook(
+        c.req.param('provider') ?? '',
+        rawBody,
+        c.req.header(),
+        c.req.raw,
+      );
+      return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
+    }),
+  )
 
-      // --- Email Open Tracking Pixel (1x1 Transparent GIF) ---
-      .get(
-        '/v1/t/:token',
-        { detail: WebhooksDocs.openTrackingPixel },
-        async ({ params }: { params: { token: string } }) => {
-          await WebhooksService.ingestTrackingPixel(params.token);
-          return buildPixelGifResponse();
-        },
-      )
+  // --- Email Open Tracking Pixel (1x1 Transparent GIF) ---
+  .get(
+    '/t/:token',
+    withOpenApi(WebhooksDocs.openTrackingPixel, async (c) => {
+      await WebhooksService.ingestTrackingPixel(c.req.param('token') ?? '');
+      return buildPixelGifResponse();
+    }),
+  )
 
-      // --- Client Delivery Receipts (In-App SDKs / Mobile Client Read Receipts) ---
-      .post(
-        '/v1/receipts',
-        { detail: WebhooksDocs.clientReceipt },
-        async ({ body, headers }: { body: unknown; headers?: Record<string, string | undefined> }) => {
-          const denied = await guardApiRequest(headers || {}, 'POST');
-          if (denied) return denied;
-          const incomingTrace = headers?.traceparent;
-          const traceCtx = TraceContext.extractOrCreate({ traceparent: incomingTrace });
+  // --- Client Delivery Receipts (In-App SDKs / Mobile Client Read Receipts) ---
+  .post(
+    '/receipts',
+    requireAuth('standard'),
+    withOpenApi(WebhooksDocs.clientReceipt, async (c) => {
+      const traceHeader = c.get('traceHeader');
+      const parsed = await parseJsonBody(c, ClientReceiptSchema, {
+        code: ErrorCode.INVALID_PAYLOAD,
+        message: 'Invalid client receipt payload',
+      });
+      if (!parsed.ok) return parsed.response;
 
-          const parseResult = ClientReceiptSchema.safeParse(body);
-          if (!parseResult.success) {
-            return jsonErrorResponse(
-              ErrorCode.INVALID_PAYLOAD,
-              'Invalid client receipt payload',
-              400,
-              parseResult.error.issues,
-              TraceContext.formatHeader(traceCtx),
-            );
-          }
+      const scope = c.get('auth') as TenantScope;
+      if (!(await ScopedMessagingService.getMessageStatus(scope, parsed.data.messageId))) {
+        return jsonErrorResponse('NOT_FOUND', 'Message not found', 404, undefined, traceHeader);
+      }
 
-          const scope = (await verifyApiAuth(headers || {})) as TenantScope;
-          if (!(await ScopedMessagingService.getMessageStatus(scope, parseResult.data.messageId)))
-            return jsonErrorResponse('NOT_FOUND', 'Message not found', 404);
-          await WebhooksService.ingestClientReceipt(parseResult.data);
-          return jsonResponse(
-            { status: WebhookStatus.ACCEPTED, received: true },
-            202,
-            TraceContext.formatHeader(traceCtx),
-          );
-        },
-      )
+      await WebhooksService.ingestClientReceipt(parsed.data);
+      return jsonResponse({ status: WebhookStatus.ACCEPTED, received: true }, 202, traceHeader);
+    }),
   );
-}

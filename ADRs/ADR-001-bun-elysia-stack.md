@@ -1,6 +1,6 @@
 # ADR-001: Adoption of Bun 1.4 Runtime and Elysia.js Web Framework
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-006](./ADR-006-bun-hono-stack.md)
 - **Date**: 2026-08-10
 - **Authors**: Convey Principal Architecture Team
 - **Deciders**: Systems Engineering, Backend Infrastructure

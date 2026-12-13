@@ -61,7 +61,7 @@ describe('OpenAPI 3.1 Specification & Multi-Channel Examples Test Suite', () => 
     const res = await app.fetch(new Request('http://localhost/swagger/json'));
     const doc = (await res.json()) as {
       paths: {
-        '/v1/messages/': {
+        '/v1/messages': {
           post: {
             requestBody: {
               content: {
@@ -76,7 +76,7 @@ describe('OpenAPI 3.1 Specification & Multi-Channel Examples Test Suite', () => 
       };
     };
 
-    const postMessages = doc.paths['/v1/messages/']?.post;
+    const postMessages = doc.paths['/v1/messages']?.post;
     expect(postMessages).toBeDefined();
 
     const examples = postMessages.requestBody.content['application/json'].examples;
@@ -111,7 +111,7 @@ describe('OpenAPI 3.1 Specification & Multi-Channel Examples Test Suite', () => 
     const res = await app.fetch(new Request('http://localhost/swagger/json'));
     const doc = (await res.json()) as {
       paths: {
-        '/v1/messages/': {
+        '/v1/messages': {
           post: {
             responses: Record<string, { description: string; content?: Record<string, { examples?: unknown }> }>;
           };
@@ -119,7 +119,7 @@ describe('OpenAPI 3.1 Specification & Multi-Channel Examples Test Suite', () => 
       };
     };
 
-    const responses = doc.paths['/v1/messages/'].post.responses;
+    const responses = doc.paths['/v1/messages'].post.responses;
     expect(responses['202']).toBeDefined();
     expect(responses['400']).toBeDefined();
     expect(responses['401']).toBeDefined();

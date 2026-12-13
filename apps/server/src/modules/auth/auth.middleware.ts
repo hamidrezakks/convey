@@ -1,8 +1,9 @@
 import { and, eq, gt, isNull, or } from 'drizzle-orm';
-import type { Elysia } from 'elysia';
+import { createMiddleware } from 'hono/factory';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import { apiKeys, teamOwners, tenants } from '../../db/schema';
+import type { AppEnv } from '../../http/env';
 import { hashString } from '../../utils/crypto';
 import { type AuthIdentity, authError, authorizeRequest, UserRole } from './access-policy';
 
@@ -107,13 +108,24 @@ export async function guardApiRequest(headers: Record<string, string | undefined
   return authorizeRequest(auth as AuthIdentity, method, platform);
 }
 
-export function authMiddleware(app: Elysia) {
-  return app
-    .derive(async ({ headers }) => ({ auth: (await verifyApiAuth(headers)) as AuthResult & AuthIdentity }))
-    .beforeHandle(({ auth, request, path }) => {
+export type AuthPolicy = 'standard' | 'shared-config' | 'platform';
+
+export function createAuthMiddleware(verifier: typeof verifyApiAuth) {
+  return (policy: AuthPolicy = 'standard') =>
+    createMiddleware<AppEnv>(async (c, next) => {
+      const auth = await verifier(c.req.header());
       if (auth.errorResponse) return auth.errorResponse;
-      if (auth.sandboxOnly && !path.startsWith('/v1/sandbox/'))
+
+      if (policy === 'shared-config' && auth.sandboxOnly) {
         return authError(403, 'Sandbox keys cannot access shared configuration resources');
-      return authorizeRequest(auth, request.method);
+      }
+
+      const denied = authorizeRequest(auth as AuthIdentity, c.req.method, policy === 'platform');
+      if (denied) return denied;
+
+      c.set('auth', auth as AuthResult & AuthIdentity);
+      await next();
     });
 }
+
+export const requireAuth = createAuthMiddleware(verifyApiAuth);

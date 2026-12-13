@@ -1,80 +1,68 @@
-import { Elysia, t } from 'elysia';
-import { WebhookSubscriptionsDocs } from '../../openapi';
-import { authMiddleware } from '../auth/auth.middleware';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppEnv } from '../../http/env';
+import { parseJsonBody } from '../../http/validation';
+import { WebhookSubscriptionsDocs, withOpenApi } from '../../openapi';
+import { requireAuth } from '../auth/auth.middleware';
 import { WebhookSubscriptionsService } from './webhook-subscriptions.service';
 
-export const webhookSubscriptionsController = new Elysia({ prefix: '/v1/webhook-subscriptions' })
-  .use(authMiddleware)
+const CreateSubscriptionSchema = z.object({
+  url: z.url(),
+  events: z.array(z.string()),
+  secret: z.string().optional(),
+});
+
+export const webhookSubscriptionsController = new Hono<AppEnv>({ strict: false })
+  .use('*', requireAuth('shared-config'))
   .post(
     '/',
-    {
-      body: t.Object({
-        url: t.String({ format: 'uri', description: 'HTTPS webhook callback target URL' }),
-        events: t.Array(t.String(), { description: 'Subscribed event types array' }),
-        secret: t.Optional(t.String({ description: 'Optional HMAC-SHA256 signing secret' })),
-      }),
-      detail: WebhookSubscriptionsDocs.createSubscription,
-    },
-    async ({ body, auth }) => {
+    withOpenApi(WebhookSubscriptionsDocs.createSubscription, async (c) => {
+      const parsed = await parseJsonBody(c, CreateSubscriptionSchema);
+      if (!parsed.ok) return parsed.response;
+
+      const auth = c.get('auth');
       const subscription = await WebhookSubscriptionsService.createSubscription({
         tenantId: auth.tenantId,
         team: auth.team,
-        url: body.url,
-        events: body.events,
-        secret: body.secret,
+        url: parsed.data.url,
+        events: parsed.data.events,
+        secret: parsed.data.secret,
       });
 
-      return {
-        success: true,
-        subscription,
-      };
-    },
+      return c.json({ success: true, subscription });
+    }),
   )
   .get(
     '/',
-    {
-      detail: WebhookSubscriptionsDocs.listSubscriptions,
-    },
-    async ({ auth }) => {
+    withOpenApi(WebhookSubscriptionsDocs.listSubscriptions, async (c) => {
+      const auth = c.get('auth');
       const subscriptions = await WebhookSubscriptionsService.listSubscriptions(auth.tenantId, auth.team);
-      return {
-        subscriptions,
-      };
-    },
+      return c.json({ subscriptions });
+    }),
   )
   .delete(
     '/:id',
-    {
-      params: t.Object({
-        id: t.String({ description: 'Webhook subscription identifier' }),
-      }),
-      detail: WebhookSubscriptionsDocs.deleteSubscription,
-    },
-    async ({ params, auth, set }) => {
-      const deleted = await WebhookSubscriptionsService.deleteSubscription(auth.tenantId, auth.team, params.id);
+    withOpenApi(WebhookSubscriptionsDocs.deleteSubscription, async (c) => {
+      const auth = c.get('auth');
+      const deleted = await WebhookSubscriptionsService.deleteSubscription(
+        auth.tenantId,
+        auth.team,
+        c.req.param('id') ?? '',
+      );
       if (!deleted) {
-        set.status = 404;
-        return { error: 'Subscription not found' };
+        return c.json({ error: 'Subscription not found' }, 404);
       }
-      return { success: true };
-    },
+      return c.json({ success: true });
+    }),
   )
   .post(
     '/:id/test',
-    {
-      params: t.Object({
-        id: t.String({ description: 'Webhook subscription identifier' }),
-      }),
-      detail: WebhookSubscriptionsDocs.testSubscription,
-    },
-    async ({ auth }) => {
+    withOpenApi(WebhookSubscriptionsDocs.testSubscription, async (c) => {
+      const auth = c.get('auth');
       await WebhookSubscriptionsService.triggerEventForTenant(auth.tenantId, auth.team, 'ping.test', {
         test: true,
         message: 'Convey Webhook Test Ping',
       });
-      return {
-        success: true,
-        message: 'Test event queued for delivery',
-      };
-    },
+      return c.json({ success: true, message: 'Test event queued for delivery' });
+    }),
   );

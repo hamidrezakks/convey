@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     'convey',
     'notification engine',
     'transactional outbox',
-    'elysia',
+    'hono',
     'bun',
     'bullmq',
     'postgresql',

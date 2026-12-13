@@ -10,7 +10,7 @@ import { Callout } from 'fumadocs-ui/components/callout';
 Convey's most explicitly scoped qualification measurements are recorded in [v1-qualification-evidence.json](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/operations/v1-qualification-evidence.json), dated **2026-09-28**, for implementation commit `4a98ba2c3ce558ac98d02bbb5cff7c39d01f34e0`.
 
 <Callout type="info" title="Local acceptance measurements">
-  These runs used in-process `app.handle` requests, a local PostgreSQL 18 and Redis 7.4, Bun 1.4.2, and a macOS ARM64 host with mock providers. They exclude network/container latency and real vendor delivery. They do not establish a public latency SLA, sustained production capacity, or regional failover correctness.
+  These runs used in-process `app.fetch` requests, a local PostgreSQL 18 and Redis 7.4, Bun 1.4.2, and a macOS ARM64 host with mock providers. They exclude network/container latency and real vendor delivery. They do not establish a public latency SLA, sustained production capacity, or regional failover correctness.
 </Callout>
 
 ## Recorded Qualification Results

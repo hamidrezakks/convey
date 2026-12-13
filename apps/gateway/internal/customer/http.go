@@ -2,14 +2,15 @@ package customer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/hamidrezakks/convey/apps/gateway/internal/outbound"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
+
+	json "github.com/hamidrezakks/convey/apps/gateway/internal/jsoncodec"
+	"github.com/hamidrezakks/convey/apps/gateway/internal/outbound"
 )
 
 var ErrNotFound = errors.New("customer not found")
@@ -73,36 +74,39 @@ func (h *HTTP) Resolve(ctx context.Context, scope Scope, ids []string) (map[stri
 	}
 	return results, nil
 }
+func cloneRecipients(in Recipients) Recipients {
+	out := make(Recipients, len(in))
+	for k, v := range in {
+		out[k] = append(json.RawMessage(nil), v...)
+	}
+	return out
+}
+
 func (h *HTTP) single(ctx context.Context, scope Scope, id string) (Recipients, error) {
 	if id == "." || id == ".." || strings.ContainsAny(id, "/\\") {
 		return nil, ErrNotFound
 	}
 	path := strings.ReplaceAll(h.Path, "{userId}", url.PathEscape(id))
 	q := url.Values{"team": {scope.Team}}
-	body, err := h.request(ctx, scope, "GET", path+"?"+q.Encode(), nil)
-	if err != nil {
+	var r record
+	if err := h.requestJSON(ctx, scope, "GET", path+"?"+q.Encode(), nil, &r); err != nil {
 		return nil, err
 	}
-	var r record
-	if json.Unmarshal(body, &r) != nil || r.UserID != id || r.Scope != scope || r.Recipients == nil {
+	if r.UserID != id || r.Scope != scope || r.Recipients == nil {
 		return nil, ErrUnavailable
 	}
-	return r.Recipients, nil
+	return cloneRecipients(r.Recipients), nil
 }
 func (h *HTTP) bulk(ctx context.Context, scope Scope, ids []string) (map[string]Recipients, error) {
 	payload, _ := json.Marshal(struct {
 		Scope
 		UserIDs []string `json:"userIds"`
 	}{scope, ids})
-	body, err := h.request(ctx, scope, "POST", h.Path, payload)
-	if err != nil {
-		return nil, err
-	}
 	var response struct {
 		Customers []record `json:"customers"`
 	}
-	if json.Unmarshal(body, &response) != nil {
-		return nil, ErrUnavailable
+	if err := h.requestJSON(ctx, scope, "POST", h.Path, payload, &response); err != nil {
+		return nil, err
 	}
 	wanted := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -113,15 +117,15 @@ func (h *HTTP) bulk(ctx context.Context, scope Scope, ids []string) (map[string]
 		if !wanted[r.UserID] || r.Scope != scope || r.Recipients == nil || out[r.UserID] != nil {
 			return nil, ErrUnavailable
 		}
-		out[r.UserID] = r.Recipients
+		out[r.UserID] = cloneRecipients(r.Recipients)
 	}
 	if len(out) != len(wanted) {
 		return out, ErrNotFound
 	}
 	return out, nil
 }
-func (h *HTTP) request(ctx context.Context, scope Scope, method, path string, body []byte) ([]byte, error) {
-	headers := make(http.Header)
+func (h *HTTP) requestJSON(ctx context.Context, scope Scope, method, path string, body []byte, target any) error {
+	headers := make(http.Header, 5)
 	headers.Set("Content-Type", "application/json")
 	headers.Set("X-Convey-Tenant-Id", scope.TenantID)
 	headers.Set("X-Convey-Team", scope.Team)
@@ -131,14 +135,17 @@ func (h *HTTP) request(ctx context.Context, scope Scope, method, path string, bo
 	}
 	resp, err := h.Client.Request(ctx, method, strings.TrimRight(h.BaseURL, "/")+path, headers, body, outbound.CustomerLimit)
 	if err != nil {
-		return nil, ErrUnavailable
+		return ErrUnavailable
 	}
 	defer resp.Release()
 	if resp.StatusCode == 404 {
-		return nil, ErrNotFound
+		return ErrNotFound
 	}
 	if resp.StatusCode != 200 {
-		return nil, ErrUnavailable
+		return ErrUnavailable
 	}
-	return append([]byte(nil), resp.Body()...), nil
+	if json.Unmarshal(resp.Body(), target) != nil {
+		return ErrUnavailable
+	}
+	return nil
 }

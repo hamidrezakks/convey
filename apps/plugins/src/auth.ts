@@ -1,11 +1,18 @@
-import type { Elysia } from 'elysia';
+import { createMiddleware } from 'hono/factory';
 
-interface PluginIdentity {
+export interface PluginIdentity {
   tenantId: string;
   team: string;
   role: string;
   isSandbox: boolean;
 }
+
+export type PluginsEnv = {
+  Variables: {
+    pluginIdentity?: PluginIdentity;
+  };
+};
+
 export async function resolvePluginIdentity(
   headers: Record<string, string | undefined>,
 ): Promise<PluginIdentity | Response> {
@@ -36,27 +43,41 @@ export async function resolvePluginIdentity(
   }
 }
 
-export function pluginAuth(app: Elysia) {
-  return app
-    .derive(async ({ headers, path }) => ({
-      pluginIdentity: path.endsWith('/preferences/unsubscribe') ? undefined : await resolvePluginIdentity(headers),
-    }))
-    .beforeHandle(({ pluginIdentity, body, query, request }) => {
-      if (pluginIdentity === undefined) return;
-      if (pluginIdentity instanceof Response) return pluginIdentity;
-      if (pluginIdentity.isSandbox)
-        return Response.json({ error: 'Plugins do not yet support sandbox data' }, { status: 403 });
-      if (!['GET', 'HEAD'].includes(request.method) && !['ORG_ADMIN', 'DEVELOPER'].includes(pluginIdentity.role))
-        return Response.json({ error: 'Read-only credential' }, { status: 403 });
-      for (const input of [body, query]) {
-        if (!input || typeof input !== 'object') continue;
-        const values = input as Record<string, unknown>;
-        if (
-          (values.tenantId !== undefined && values.tenantId !== pluginIdentity.tenantId) ||
-          (values.team !== undefined && values.team !== pluginIdentity.team)
-        ) {
-          return Response.json({ error: 'Tenant or team mismatch' }, { status: 403 });
-        }
-      }
-    });
-}
+export const pluginAuth = createMiddleware<PluginsEnv>(async (c, next) => {
+  if (c.req.path.endsWith('/preferences/unsubscribe')) {
+    await next();
+    return;
+  }
+
+  const pluginIdentity = await resolvePluginIdentity(c.req.header());
+  if (pluginIdentity instanceof Response) return pluginIdentity;
+  if (pluginIdentity.isSandbox) {
+    return Response.json({ error: 'Plugins do not yet support sandbox data' }, { status: 403 });
+  }
+  if (!['GET', 'HEAD'].includes(c.req.method) && !['ORG_ADMIN', 'DEVELOPER'].includes(pluginIdentity.role)) {
+    return Response.json({ error: 'Read-only credential' }, { status: 403 });
+  }
+
+  let parsedBody: unknown;
+  if (!['GET', 'HEAD', 'OPTIONS', 'DELETE'].includes(c.req.method)) {
+    try {
+      parsedBody = await c.req.json();
+    } catch {
+      parsedBody = undefined;
+    }
+  }
+
+  for (const input of [parsedBody, c.req.query()]) {
+    if (!input || typeof input !== 'object') continue;
+    const values = input as Record<string, unknown>;
+    if (
+      (values.tenantId !== undefined && values.tenantId !== pluginIdentity.tenantId) ||
+      (values.team !== undefined && values.team !== pluginIdentity.team)
+    ) {
+      return Response.json({ error: 'Tenant or team mismatch' }, { status: 403 });
+    }
+  }
+
+  c.set('pluginIdentity', pluginIdentity);
+  await next();
+});

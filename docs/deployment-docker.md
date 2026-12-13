@@ -4,7 +4,7 @@ Convey is pre-release. The checked-in Dockerfile and Compose files support devel
 
 ## Images and service topology
 
-The root Dockerfile uses Bun `1.4.0` and has four application targets:
+The root Dockerfile uses Bun `1.4.5` and has four application targets:
 
 | Target | Entrypoint | Default port |
 | --- | --- | --- |

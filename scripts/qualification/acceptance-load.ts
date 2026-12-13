@@ -24,7 +24,7 @@ try {
     await Promise.all(
       Array.from({ length: concurrency }, async () => {
         const start = performance.now();
-        const response = await app.handle(
+        const response = await app.fetch(
           new Request('http://localhost/v1/messages', {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
@@ -65,7 +65,7 @@ try {
           count,
           concurrency,
           payload: 'single short email',
-          transport: 'in-process app.handle; local PostgreSQL and Redis',
+          transport: 'in-process app.fetch; local PostgreSQL and Redis',
         },
         acceptanceMs: { p95, p99, max: durations.at(-1) },
         targets: { p95: 250, p99: 1000 },

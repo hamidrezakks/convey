@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f apps/website/Dockerfile .
-FROM oven/bun:1.4.0-alpine AS dependencies
+FROM oven/bun:1.4.5-alpine AS dependencies
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json bun.lock bunfig.toml tsconfig.json ./
@@ -10,7 +10,6 @@ COPY apps/plugins/package.json ./apps/plugins/
 COPY apps/web/package.json ./apps/web/
 COPY apps/website/package.json ./apps/website/
 COPY apps/mock-server/package.json ./apps/mock-server/
-COPY scripts/patch-openapi.ts ./scripts/patch-openapi.ts
 RUN bun install --frozen-lockfile --linker=hoisted
 
 FROM dependencies AS builder

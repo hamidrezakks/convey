@@ -225,7 +225,7 @@ describe('Reporting Doctor & Pre-Aggregated OLAP Buckets Test Suite', () => {
 
   describe('Admin Doctor REST API Endpoints', () => {
     it('POST /v1/admin/reports/reconcile runs doctor and returns diagnostic summary', async () => {
-      const res = await app.handle(
+      const res = await app.fetch(
         new Request('http://localhost/v1/admin/reports/reconcile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -245,7 +245,7 @@ describe('Reporting Doctor & Pre-Aggregated OLAP Buckets Test Suite', () => {
     });
 
     it('POST /v1/admin/reports/doctor alias returns 200 with reconciliation stats', async () => {
-      const res = await app.handle(
+      const res = await app.fetch(
         new Request('http://localhost/v1/admin/reports/doctor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

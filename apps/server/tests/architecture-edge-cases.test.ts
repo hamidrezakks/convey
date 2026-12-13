@@ -297,6 +297,50 @@ describe('Architecture & Resiliency Edge Cases Suite', () => {
       const res = await MessagingService.acceptMessage(validPayload);
       expect(res.statusCode).toBe(202);
     });
+
+    it('reserves, completes, and replays bulk messages via 1-RTT pipeline with owner-token verification', async () => {
+      const team = 'qa_bulk_idem_team';
+      const baseKey = `bulk_idem_${Date.now()}`;
+      const msg1: SendMessageRequest = {
+        team,
+        userId: 'usr_bulk_1',
+        category: 'transactional',
+        country: 'US',
+        priority: MessagePriority.NORMAL,
+        idempotencyKey: `${baseKey}_1`,
+        recipients: { email: 'bulk1@example.com' },
+        channels: [{ channel: Channel.EMAIL, content: { subject: 'Bulk 1', text: 'body 1' } }],
+      };
+      const msg2: SendMessageRequest = {
+        team,
+        userId: 'usr_bulk_2',
+        category: 'transactional',
+        country: 'US',
+        priority: MessagePriority.NORMAL,
+        idempotencyKey: `${baseKey}_2`,
+        recipients: { email: 'bulk2@example.com' },
+        channels: [{ channel: Channel.EMAIL, content: { subject: 'Bulk 2', text: 'body 2' } }],
+      };
+
+      const firstBatch = await MessagingService.acceptBulkMessages([msg1, msg2]);
+      expect(firstBatch).toHaveLength(2);
+      expect(firstBatch[0].statusCode).toBe(202);
+      expect(firstBatch[1].statusCode).toBe(202);
+
+      // Replay msg1 alongside a brand new msg3
+      const msg3: SendMessageRequest = {
+        ...msg2,
+        userId: 'usr_bulk_3',
+        idempotencyKey: `${baseKey}_3`,
+        recipients: { email: 'bulk3@example.com' },
+      };
+      const secondBatch = await MessagingService.acceptBulkMessages([msg1, msg3]);
+      expect(secondBatch).toHaveLength(2);
+      expect(secondBatch[0].statusCode).toBe(202);
+      expect(secondBatch[1].statusCode).toBe(202);
+      expect(secondBatch[0].body).toEqual(firstBatch[0].body);
+      expect(secondBatch[1].body).not.toEqual(firstBatch[1].body);
+    });
   });
 
   describe('5. Bun Native Heap Guard & GC Hint Precision', () => {

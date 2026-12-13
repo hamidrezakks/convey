@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import type { BudgetPolicyDto } from '@convey/shared';
+import { inspectRoutes } from 'hono/dev';
 import { initializePluginTables } from '../../../plugins/src/db';
 import { pluginsApp } from '../../../plugins/src/index';
 import { env } from '../../src/config/env';
@@ -27,7 +28,7 @@ const unsignedSetting = process.env.CONVEY_ALLOW_UNSIGNED_WEBHOOKS;
 const hookSecret = process.env.CONVEY_WEBHOOK_SECRET;
 
 async function call(path: string, key?: string, method = 'GET', body?: unknown, extra: Record<string, string> = {}) {
-  return app.handle(
+  return app.fetch(
     new Request(`http://localhost${path}`, {
       method,
       headers: {
@@ -122,18 +123,21 @@ describe('Real API security boundaries', () => {
   test('every registered API-key route rejects absent credentials', async () => {
     const schemaBodies: Record<string, unknown> = {
       '/v1/suppressions/bulk': { items: [] },
-      '/v1/suppressions/': { identifier: 'mock@example.test', reason: 'MANUAL_BLOCK' },
-      '/v1/templates/': { slug: 'mock', name: 'Mock' },
+      '/v1/suppressions': { identifier: 'mock@example.test', reason: 'MANUAL_BLOCK' },
+      '/v1/templates': { slug: 'mock', name: 'Mock' },
       '/v1/templates/:slug/versions': { version: '1.0.0', channels: {} },
       '/v1/templates/:slug/publish': { version: '1.0.0' },
       '/v1/templates/render': { channel: 'email' },
       '/v1/templates/partials': { name: 'mock', content: 'Mock' },
-      '/v1/webhook-subscriptions/': { url: 'https://example.test/mock', events: [] },
-      '/v1/batches/': { totalCount: 1 },
+      '/v1/webhook-subscriptions': { url: 'https://example.test/mock', events: [] },
+      '/v1/batches': { totalCount: 1 },
     };
-    const routes = app.routes.filter(
+    const routes = inspectRoutes(app).filter(
       (route) =>
-        route.path.startsWith('/v1/') && !route.path.startsWith('/v1/webhooks/') && !route.path.startsWith('/v1/t/'),
+        !route.isMiddleware &&
+        route.path.startsWith('/v1/') &&
+        !route.path.startsWith('/v1/webhooks/') &&
+        !route.path.startsWith('/v1/t/'),
     );
     expect(routes.length).toBeGreaterThan(60);
     for (const route of routes) {
@@ -293,11 +297,11 @@ test('templates and batches remain inside the authenticated tenant and team', as
 });
 
 test('plugins authenticate through core and reject forged tenant parameters', async () => {
-  const server = Bun.serve({ port: 0, fetch: (request) => app.handle(request) });
+  const server = Bun.serve({ port: 0, fetch: (request) => app.fetch(request) });
   const previousUrl = process.env.CONVEY_API_INTERNAL_URL;
   process.env.CONVEY_API_INTERNAL_URL = `http://127.0.0.1:${server.port}`;
   const pluginCall = (path: string, key?: string, method = 'GET', body?: unknown) =>
-    pluginsApp.handle(
+    pluginsApp.fetch(
       new Request(`http://localhost/api/v1/plugins${path}`, {
         method,
         headers: {

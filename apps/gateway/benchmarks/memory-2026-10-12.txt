@@ -1,0 +1,58 @@
+Sequential local comparisons, Go 1.27.1, macOS arm64, Apple M5 Max.
+Command: go test ./internal/gateway -run ^$ -bench BenchmarkEnrichment -benchmem -count=5
+
+Original encoding/json
+goos: darwin
+goarch: arm64
+pkg: github.com/hamidrezakks/convey/apps/gateway/internal/gateway
+cpu: Apple M5 Max
+BenchmarkEnrichment/single-18         	  202700	      5685 ns/op	    3969 B/op	      72 allocs/op
+BenchmarkEnrichment/single-18         	  215827	      5651 ns/op	    3969 B/op	      72 allocs/op
+BenchmarkEnrichment/single-18         	  213459	      5639 ns/op	    3969 B/op	      72 allocs/op
+BenchmarkEnrichment/single-18         	  213002	      5648 ns/op	    3969 B/op	      72 allocs/op
+BenchmarkEnrichment/single-18         	  211964	      5669 ns/op	    3969 B/op	      72 allocs/op
+BenchmarkEnrichment/bulk100-18        	    1944	    615611 ns/op	  549934 B/op	    5752 allocs/op
+BenchmarkEnrichment/bulk100-18        	    1942	    619005 ns/op	  549962 B/op	    5752 allocs/op
+BenchmarkEnrichment/bulk100-18        	    1932	    620047 ns/op	  549902 B/op	    5752 allocs/op
+BenchmarkEnrichment/bulk100-18        	    1959	    616539 ns/op	  549906 B/op	    5752 allocs/op
+BenchmarkEnrichment/bulk100-18        	    1965	    619361 ns/op	  549939 B/op	    5752 allocs/op
+PASS
+ok  	github.com/hamidrezakks/convey/apps/gateway/internal/gateway	12.281s
+
+
+Previous Sonic
+goos: darwin
+goarch: arm64
+pkg: github.com/hamidrezakks/convey/apps/gateway/internal/gateway
+cpu: Apple M5 Max
+BenchmarkEnrichment/single-18         	  224503	      5047 ns/op	    5675 B/op	      74 allocs/op
+BenchmarkEnrichment/single-18         	  234597	      5011 ns/op	    5693 B/op	      74 allocs/op
+BenchmarkEnrichment/single-18         	  240658	      4988 ns/op	    5599 B/op	      74 allocs/op
+BenchmarkEnrichment/single-18         	  233452	      5043 ns/op	    5629 B/op	      74 allocs/op
+BenchmarkEnrichment/single-18         	  240764	      4996 ns/op	    5675 B/op	      74 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2521	    474243 ns/op	  541926 B/op	    5634 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2530	    471604 ns/op	  546018 B/op	    5634 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2554	    467214 ns/op	  551738 B/op	    5634 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2552	    469988 ns/op	  549454 B/op	    5634 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2544	    467581 ns/op	  556845 B/op	    5634 allocs/op
+PASS
+ok  	github.com/hamidrezakks/convey/apps/gateway/internal/gateway	12.149s
+
+
+Memory-optimized Sonic
+goos: darwin
+goarch: arm64
+pkg: github.com/hamidrezakks/convey/apps/gateway/internal/gateway
+cpu: Apple M5 Max
+BenchmarkEnrichment/single-18         	  236016	      4747 ns/op	    3814 B/op	      50 allocs/op
+BenchmarkEnrichment/single-18         	  252687	      4729 ns/op	    3809 B/op	      50 allocs/op
+BenchmarkEnrichment/single-18         	  250950	      4752 ns/op	    3812 B/op	      50 allocs/op
+BenchmarkEnrichment/single-18         	  251367	      4756 ns/op	    3832 B/op	      50 allocs/op
+BenchmarkEnrichment/single-18         	  250933	      4745 ns/op	    3709 B/op	      50 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2676	    445470 ns/op	  369532 B/op	    3924 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2653	    445725 ns/op	  377029 B/op	    3924 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2670	    445357 ns/op	  373923 B/op	    3924 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2668	    447078 ns/op	  371720 B/op	    3924 allocs/op
+BenchmarkEnrichment/bulk100-18        	    2662	    446849 ns/op	  370940 B/op	    3924 allocs/op
+PASS
+ok  	github.com/hamidrezakks/convey/apps/gateway/internal/gateway	12.024s
