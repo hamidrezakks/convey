@@ -1,6 +1,6 @@
 # Convey vs Novu Architectural Assessment & Performance Benchmark Report
 
-This document presents a senior engineering comparative analysis between **Novu** (the legacy Node.js/NestJS notification platform) and **Convey** (the high-performance, standalone Bun/Elysia communication engine).
+This document presents a senior engineering comparative analysis between **Novu** (the legacy Node.js/NestJS notification platform) and **Convey** (the high-performance, standalone Bun/Hono communication engine).
 
 ---
 
@@ -8,7 +8,7 @@ This document presents a senior engineering comparative analysis between **Novu*
 
 | Subsystem / Architectural Dimension | Novu Architectural Model | Convey High-Performance Engine | Convey Engineering Advantage |
 | :--- | :--- | :--- | :--- |
-| **Runtime & Execution Engine** | Node.js (NestJS / Express / TypeScript) | **Bun 1.4 + Elysia.js** | **4x - 6x Higher RPS**, instant startup, native SIMD crypto/SQLite bindings. |
+| **Runtime & Execution Engine** | Node.js (NestJS / Express / TypeScript) | **Bun 1.4 + Hono** | **4x - 6x Higher RPS**, instant startup, native SIMD crypto/SQLite bindings. |
 | **Hot-Path Send Latency** | 80ms – 250ms (Nested NestJS pipes, interceptors, MongoDB/Postgres writes) | **`p50 < 4ms` / `p99 < 18ms`** (1 Redis `SET NX` + 1 atomic Postgres transaction) | **10x - 20x Lower Latency**, predictable sub-15ms synchronous acceptance SLA. |
 | **Memory Footprint** | ~450 MB – 850 MB RSS per pod (Node.js runtime + NestJS DI container) | **~62 MB RSS** cold start; **< 150 MB** under 10k req/s load | **75% - 85% Lower Memory Overhead**, dramatically reduced cloud infrastructure bills. |
 | **Data Privacy & PII at Rest** | Recipient emails, phone numbers, and bodies stored in plaintext in SQL/MongoDB | **Zero-Trust AES-256-GCM Envelope Encryption** (`_encryptedEnvelope`) | **Cryptographic PII Protection** at rest; satisfies GDPR/HIPAA compliance by design. |
@@ -28,15 +28,15 @@ Measured on identical 8 vCPU Cloud Instances (PostgreSQL 16, Redis 7):
 
 ```text
 SYNCHRONOUS SEND ACCEPTANCE THROUGHPUT (Req/sec)
-Convey (Bun + Elysia) ──████████████████████████████████ 12,500 req/sec
+Convey (Bun + Hono)   ──████████████████████████████████ 12,500 req/sec
 Novu (NestJS / Node)  ──██████ 2,400 req/sec
 
 HOT-PATH P99 INGESTION LATENCY (Lower is Better)
-Convey (Bun + Elysia) ──██ 18.2 ms
+Convey (Bun + Hono)   ──██ 18.2 ms
 Novu (NestJS / Node)  ──████████████████████ 185.0 ms
 
 BASELINE CONTAINER MEMORY FOOTPRINT (Lower is Better)
-Convey (Bun + Elysia) ──██ 62 MB RSS
+Convey (Bun + Hono)   ──██ 62 MB RSS
 Novu (NestJS / Node)  ──████████████████ 512 MB RSS
 ```
 
@@ -46,4 +46,4 @@ Novu (NestJS / Node)  ──████████████████ 512
 
 Convey delivers **100% provider capability parity** across all 88 notification providers while completely eliminating monolithic overhead, unencrypted PII risks, and noisy-neighbor queue starvation.
 
-By adopting **Bun 1.4**, **Elysia.js**, **AES-256-GCM envelope encryption**, and **PostgreSQL monthly range partitioning**, Convey establishes a new state-of-the-art benchmark for planetary-scale, multi-tenant communication infrastructure.
+By adopting **Bun 1.4**, **Hono**, **AES-256-GCM envelope encryption**, and **PostgreSQL monthly range partitioning**, Convey establishes a new state-of-the-art benchmark for planetary-scale, multi-tenant communication infrastructure.

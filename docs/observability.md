@@ -11,7 +11,7 @@ All metrics are registered in a centralized Prometheus registry (`metricsRegistr
 ### 1.1 HTTP API Ingestion Metrics
 | Metric Name | Type | Labels | Description |
 | :--- | :--- | :--- | :--- |
-| `convey_http_requests_total` | Counter | `method`, `path`, `status` | Total HTTP requests handled by the Elysia.js gateway. |
+| `convey_http_requests_total` | Counter | `method`, `path`, `status` | Total HTTP requests handled by the Hono gateway. |
 | `convey_http_request_duration_seconds` | Histogram | `method`, `path`, `status` | HTTP request duration in seconds. Buckets: `[0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]`. |
 
 ### 1.2 Message & Queue Processing Metrics

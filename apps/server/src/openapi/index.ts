@@ -7,7 +7,7 @@ import { SandboxDocs as _SandboxDocs } from './sandbox.docs';
 import { SuppressionsDocs as _SuppressionsDocs } from './suppressions.docs';
 import { WebhookSubscriptionsDocs as _WebhookSubscriptionsDocs, WebhooksDocs as _WebhooksDocs } from './webhooks.docs';
 
-// biome-ignore lint/suspicious/noExplicitAny: Elysia OpenAPI DocumentDecoration requires flexible schema dictionary
+// biome-ignore lint/suspicious/noExplicitAny: OpenAPI DocumentDecoration requires flexible schema dictionary
 type OpenApiDoc = any;
 
 export const AdminDocs: Record<string, OpenApiDoc> = _AdminDocs;

@@ -19,7 +19,7 @@ export function Footer() {
             </div>
             <p className="text-slate-400 text-xs leading-relaxed max-w-sm">
               Self-hosted, pre-release communication service with an optional Go recipient gateway. Built with Bun,
-              Elysia.js, PostgreSQL range-partitioning, and BullMQ.
+              Hono, PostgreSQL range-partitioning, and BullMQ.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Badge variant="success" size="sm" className="text-[10px]">

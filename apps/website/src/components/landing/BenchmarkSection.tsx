@@ -32,7 +32,7 @@ export function BenchmarkSection() {
               <div className="text-xs font-semibold text-slate-300">Burst Acceptance (p95)</div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              200 short-email requests with 10 concurrent calls through app.handle. Provider delivery and
+              200 short-email requests with 10 concurrent calls through app.fetch. Provider delivery and
               network/container latency were excluded.
             </p>
             <div className="text-[11px] font-mono text-sky-400 pt-2 border-t border-slate-800/80">

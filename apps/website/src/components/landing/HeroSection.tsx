@@ -33,7 +33,7 @@ export function HeroSection() {
         {/* Top Tagline Badge */}
         <div className="inline-flex items-center gap-1.5 sm:gap-2 p-1 pl-2.5 pr-3 sm:pl-3 sm:pr-4 rounded-full border border-sky-500/30 bg-sky-500/10 backdrop-blur-md text-[11px] sm:text-xs font-medium text-sky-300 shadow-[0_0_20px_rgba(56,189,248,0.2)] max-w-full">
           <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="truncate">Convey pre-release — Bun, Elysia & Go gateway</span>
+          <span className="truncate">Convey pre-release — Bun, Hono & Go gateway</span>
           <ChevronRight className="w-3 h-3 text-sky-400 shrink-0" />
         </div>
 

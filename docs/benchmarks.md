@@ -8,7 +8,7 @@ This document details the automated benchmark test suite, methodology, mathemati
 
 Convey is benchmarked across four core operational tiers:
 1. **Core Subsystem Micro-Engines**: In-memory and Redis-accelerated algorithms (W3C tracing, AST template parsing, slab buffer arenas, deep DLP scanning, DRR scheduling, AES-256-GCM envelope encryption, statistical anomaly detection, Thompson Sampling MAB routing, idempotency).
-2. **HTTP API Ingestion**: Synchronous acceptance endpoints backed by Elysia.js, Bun 1.4 native HTTP, DLP sanitization, envelope encryption, and PostgreSQL transactional outbox writes (`INSERT messages` + `INSERT outbox`).
+2. **HTTP API Ingestion**: Synchronous acceptance endpoints backed by Hono, Bun 1.4 native HTTP, DLP sanitization, envelope encryption, and PostgreSQL transactional outbox writes (`INSERT messages` + `INSERT outbox`).
 3. **High-Concurrency Pipeline & Outbox Relay**: Multi-threaded in-flight concurrent requests and `FOR UPDATE SKIP LOCKED` outbox polling across 16 virtual shards.
 4. **Planetary-Scale Stress & Chaos Resilience**: Thundering Herd hot-key races (1,000 contenders), multi-tenant DRR quantum saturation (Jain's Fairness Index $JFI \ge 0.95$), downstream provider avalanche & circuit breaker auto-failover, 1,000-thread Redis Lua token bucket contention, and 5,000-event webhook micro-batch ingestion bursts.
 
@@ -87,7 +87,7 @@ Micro-engine benchmarks evaluate Convey's core algorithms in isolation with zero
 
 ## 🌐 2. HTTP API Ingestion & Webhook Benchmarks
 
-Ingestion benchmarks measure synchronous end-to-end HTTP request/response latency through Elysia.js on Bun 1.4 with `reusePort: true`, including authentication middleware, DLP redaction, envelope encryption, schema validation, and PostgreSQL ACID transaction commit (`INSERT messages` + `INSERT outbox`).
+Ingestion benchmarks measure synchronous end-to-end HTTP request/response latency through Hono on Bun 1.4 with `reusePort: true`, including authentication middleware, DLP redaction, envelope encryption, schema validation, and PostgreSQL ACID transaction commit (`INSERT messages` + `INSERT outbox`).
 
 | Endpoint / Scenario | HTTP Method | Throughput | Avg (ms) | StdDev (ms) | p50 (ms) | p95 (ms) | p99 (ms) | p99.9 (ms) | Mem Δ |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

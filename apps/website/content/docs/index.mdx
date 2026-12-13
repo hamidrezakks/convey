@@ -8,7 +8,7 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 # Welcome to Convey
 
-**Convey** is a standalone communication service built with Bun, Elysia, PostgreSQL 18, and BullMQ on a Redis-compatible store. It accepts messages durably, then processes delivery asynchronously through configured provider adapters. The repository also includes a web console, optional plugins, TypeScript/Python/Go SDKs, and an independent Go recipient gateway.
+**Convey** is a standalone communication service built with Bun, Hono, PostgreSQL 18, and BullMQ on a Redis-compatible store. It accepts messages durably, then processes delivery asynchronously through configured provider adapters. The repository also includes a web console, optional plugins, TypeScript/Python/Go SDKs, and an independent Go recipient gateway.
 
 <Callout type="info" title="Pre-release candidate">
   Current qualification targets one regional deployment and uses mock providers. HTTP 202 means accepted work, not recipient delivery. Catalog entries and offline fixtures do not establish live-provider certification, a public SLA, geographic failover, or a compliance certification.

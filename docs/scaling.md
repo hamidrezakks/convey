@@ -13,7 +13,7 @@ Convey is engineered to scale horizontally across stateless compute nodes while 
                                                  │ Round-Robin / Least Connections
                                                  ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                             STATELESS ELYSIA.JS API GATEWAY NODES (N Replicas)                   │
+│                              STATELESS HONO API GATEWAY NODES (N Replicas)                       │
 │   • CPU: 1 - 2 vCPU per pod      • RAM: 128 MB - 256 MB RSS per pod                              │
 │   • Sub-15ms Send Acceptance     • Linear Horizontal Scalability                                 │
 └───────────────────────┬──────────────────────────────────────────────────┬───────────────────────┘

@@ -67,7 +67,7 @@ convey_circuit_breaker_state{provider="meta-whatsapp",channel="whatsapp"} 0`;
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs text-slate-700 dark:text-slate-300">
             <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <span className="font-semibold text-sky-600 dark:text-sky-300">Bun + Elysia Edge API:</span>
+              <span className="font-semibold text-sky-600 dark:text-sky-300">Bun + Hono Edge API:</span>
               <p className="text-slate-500 dark:text-slate-400 mt-0.5">
                 Static route tree compilation with native CORS and zero GC overhead.
               </p>

@@ -1,6 +1,6 @@
 # Convey system architecture
 
-Convey is a standalone, pre-release communication service built with Bun `1.4.0`, Elysia, Drizzle, PostgreSQL 18 and BullMQ backed by a Redis-compatible store. The implementation accepts messages durably, dispatches through provider adapters and records delivery events. Design utilities and benchmark results do not establish a throughput or multi-region availability guarantee.
+Convey is a standalone, pre-release communication service built with Bun `1.4.3`, Hono, Drizzle, PostgreSQL 18 and BullMQ backed by a Redis-compatible store. The implementation accepts messages durably, dispatches through provider adapters and records delivery events. Design utilities and benchmark results do not establish a throughput or multi-region availability guarantee.
 
 ## Runtime boundaries
 
@@ -20,7 +20,7 @@ The gateway has its own runtime and Dockerfile; it is not included in the root C
 
 ```mermaid
 flowchart TD
-  Client[Client or optional Go gateway] --> API[Authenticated Elysia API]
+  Client[Client or optional Go gateway] --> API[Authenticated Hono API]
   API --> Idempotency[Team and environment scoped idempotency]
   API --> DB[PostgreSQL messages and outbox]
   DB --> Relay[Outbox relay]

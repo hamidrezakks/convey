@@ -2,7 +2,7 @@
 
 Welcome to the **Convey Communication Service Examples** guide. This repository contains complete, production-ready `curl` requests, detailed JSON response payloads, technical workflow explanations, and edge-case examples for using Convey.
 
-Convey is a high-performance, resilient, multi-tenant communication service built with **Bun**, **Elysia**, **Drizzle ORM**, **PostgreSQL**, and **BullMQ**. It powers planetary-scale email, SMS, WhatsApp, Push (FCM/APNs), Telegram, and Slack messaging with automatic provider failover, 1-RTT idempotency guarantees, zero-cost WhatsApp session optimization, micro-batch ingestion, and partitioned message auditing.
+Convey is a high-performance, resilient, multi-tenant communication service built with **Bun**, **Hono**, **Drizzle ORM**, **PostgreSQL**, and **BullMQ**. It powers planetary-scale email, SMS, WhatsApp, Push (FCM/APNs), Telegram, and Slack messaging with automatic provider failover, 1-RTT idempotency guarantees, zero-cost WhatsApp session optimization, micro-batch ingestion, and partitioned message auditing.
 
 ---
 

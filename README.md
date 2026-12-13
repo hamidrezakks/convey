@@ -2,7 +2,7 @@
 
 [Website](https://convey.barnamekon.com/) · [Documentation](https://convey.barnamekon.com/docs) · [Quickstart](https://convey.barnamekon.com/docs/quickstart)
 
-Convey is a standalone communication service built with Bun, Elysia, PostgreSQL and BullMQ. It accepts messages, records them with a transactional outbox, and dispatches through provider adapters. The repository includes an operator console, optional inbox/preferences plugins, and TypeScript, Go and Python SDKs.
+Convey is a standalone communication service built with Bun, Hono, PostgreSQL and BullMQ. It accepts messages, records them with a transactional outbox, and dispatches through provider adapters. The repository includes an operator console, optional inbox/preferences plugins, and TypeScript, Go and Python SDKs.
 
 ## Current status
 
@@ -18,7 +18,7 @@ Experimental resilience utilities, benchmark results and provider catalog entrie
 
 | Directory | Purpose |
 | --- | --- |
-| `apps/gateway` | Go recipient-resolution proxy for non-admin APIs; [usage examples](apps/gateway/USAGE.md) and [adapter contract](apps/gateway/README.md) |
+| `apps/gateway` | Go recipient-resolution proxy for non-admin APIs; [usage examples](apps/gateway/USAGE.md) and [customer-service connection guide](apps/gateway/CUSTOMER_SERVICE.md) |
 | `apps/server` | HTTP API, workers, database migrations and provider modules |
 | `apps/web` | React operator console and same-origin production proxy |
 | `apps/plugins` | Optional inbox and preference APIs |
