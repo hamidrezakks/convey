@@ -1,10 +1,10 @@
-import { cors } from '@elysia/cors';
-import { openapi } from '@elysia/openapi';
-import { Elysia } from 'elysia';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { Counter, Histogram, Registry } from 'prom-client';
 import { bootstrapService } from './bootstrap';
 import { env } from './config/env';
 import { queryClient } from './db';
+import type { AppEnv } from './http/env';
 import { adminController } from './modules/admin/admin.controller';
 import { verifyApiAuth } from './modules/auth/auth.middleware';
 import { batchesController } from './modules/messaging/batches.controller';
@@ -16,14 +16,7 @@ import { suppressionsController } from './modules/suppressions/suppressions.cont
 import { templatesController } from './modules/templates/templates.controller';
 import { webhookSubscriptionsController } from './modules/webhooks/webhook-subscriptions.controller';
 import { webhooksController } from './modules/webhooks/webhooks.controller';
-import {
-  ObservabilityDocs,
-  OpenAPIComponentsSchemas,
-  OpenAPIInfo,
-  OpenAPISecuritySchemes,
-  OpenAPIServers,
-  OpenAPITags,
-} from './openapi';
+import { buildOpenApiDocument, ObservabilityDocs, renderScalarHtml, withOpenApi } from './openapi';
 import { redisClient } from './queues/connection';
 import { createHttpMetrics } from './utils/http-metrics';
 import { logger } from './utils/logger';
@@ -104,12 +97,15 @@ export const whatsappSessionCostSavedUsdTotal = new Counter({
   registers: [metricsRegistry],
 });
 
-const app = new Elysia()
+let cachedOpenApiJson: string | undefined;
+
+const app = new Hono<AppEnv>({ strict: false })
   .use(
+    '*',
     cors({
       origin: '*',
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-      allowedHeaders: [
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+      allowHeaders: [
         'Content-Type',
         'Authorization',
         'x-api-key',
@@ -119,96 +115,134 @@ const app = new Elysia()
       ],
     }),
   )
-  .use(httpMetrics.instrument)
-  .derive(({ request }) => ({
-    traceCtx: TraceContext.extractOrCreate({ traceparent: request.headers.get('traceparent') || undefined }),
-  }))
-  .get('/health', { detail: ObservabilityDocs.health }, async () => {
-    let dbStatus = 'disconnected';
-    let redisStatus = 'disconnected';
-
-    try {
-      await queryClient.unsafe('SELECT 1');
-      dbStatus = 'connected';
-    } catch {
-      dbStatus = 'error';
-    }
-
-    try {
-      await redisClient.ping();
-      redisStatus = 'connected';
-    } catch {
-      redisStatus = 'error';
-    }
-
-    const currentReadiness = appReadiness.getStatus();
-    const isHealthy = dbStatus === 'connected' && redisStatus === 'connected';
-    const statusCode = isHealthy && (env.NODE_ENV === 'test' || currentReadiness.ready) ? 200 : 503;
-
-    return new Response(
-      JSON.stringify({
-        status: isHealthy ? 'ok' : 'degraded',
-        ready: currentReadiness.ready,
-        uptime: process.uptime(),
-        db: dbStatus,
-        redis: redisStatus,
-        partitions: currentReadiness.partitions,
-        circuitBreakers: providerCircuitBreaker.getCounts(),
-        configuredProvidersCount: currentReadiness.configuredProvidersCount,
-        configuredProvidersByChannel: currentReadiness.configuredProvidersByChannel,
-        timestamp: new Date().toISOString(),
-      }),
-      { status: statusCode, headers: { 'Content-Type': 'application/json' } },
+  .use('*', httpMetrics.middleware)
+  .use('*', async (c, next) => {
+    const traceCtx = TraceContext.extractOrCreate(c.req.header());
+    c.set('traceCtx', traceCtx);
+    c.set('traceHeader', TraceContext.formatHeader(traceCtx));
+    await next();
+  })
+  .onError((err, c) => {
+    logger.error('HTTP', `Unhandled request error on ${c.req.method} ${c.req.path}: ${err.message}`, err);
+    return c.json(
+      {
+        error: {
+          code: 'SERVER_ERROR',
+          message: err.message || 'Internal server error',
+        },
+      },
+      500,
     );
   })
-  .get('/health/readiness', { detail: ObservabilityDocs.readiness }, async () => {
-    const status = appReadiness.getStatus();
-    const statusCode = status.ready ? 200 : 503;
+  .notFound((c) => {
+    return c.json(
+      {
+        error: {
+          code: 'NOT_FOUND',
+          message: 'Route not found',
+        },
+      },
+      404,
+    );
+  })
+  .get(
+    '/health',
+    withOpenApi(ObservabilityDocs.health, async () => {
+      let dbStatus = 'disconnected';
+      let redisStatus = 'disconnected';
 
-    return new Response(
-      JSON.stringify({
-        ready: status.ready,
-        uptime: process.uptime(),
-        checks: {
-          db: status.db,
-          redis: status.redis,
-          partitions: status.partitions,
-        },
-        circuitBreakers: {
-          counts: providerCircuitBreaker.getCounts(),
-          statuses: providerCircuitBreaker.getAllStatus(),
-        },
-        providers: {
-          configuredCount: status.configuredProvidersCount,
-          byChannel: status.configuredProvidersByChannel,
-        },
-        workers: status.activeWorkers,
-        bootstrappedAt: status.bootstrappedAt,
-        timestamp: new Date().toISOString(),
-      }),
-      { status: statusCode, headers: { 'Content-Type': 'application/json' } },
-    );
-  })
-  .get('/health/liveness', { detail: ObservabilityDocs.liveness }, () => {
-    return new Response(
-      JSON.stringify({
-        status: 'alive',
-        uptime: process.uptime(),
-        timestamp: new Date().toISOString(),
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  })
-  .get('/metrics', { detail: ObservabilityDocs.metrics }, async () => {
-    await refreshOperationalMetrics();
-    const metrics = await metricsRegistry.metrics();
-    return new Response(metrics, {
-      status: 200,
-      headers: { 'Content-Type': metricsRegistry.contentType },
-    });
-  })
-  .get('/v1/auth/session', async ({ headers }) => {
-    const auth = await verifyApiAuth(headers);
+      try {
+        await queryClient.unsafe('SELECT 1');
+        dbStatus = 'connected';
+      } catch {
+        dbStatus = 'error';
+      }
+
+      try {
+        await redisClient.ping();
+        redisStatus = 'connected';
+      } catch {
+        redisStatus = 'error';
+      }
+
+      const currentReadiness = appReadiness.getStatus();
+      const isHealthy = dbStatus === 'connected' && redisStatus === 'connected';
+      const statusCode = isHealthy && (env.NODE_ENV === 'test' || currentReadiness.ready) ? 200 : 503;
+
+      return new Response(
+        JSON.stringify({
+          status: isHealthy ? 'ok' : 'degraded',
+          ready: currentReadiness.ready,
+          uptime: process.uptime(),
+          db: dbStatus,
+          redis: redisStatus,
+          partitions: currentReadiness.partitions,
+          circuitBreakers: providerCircuitBreaker.getCounts(),
+          configuredProvidersCount: currentReadiness.configuredProvidersCount,
+          configuredProvidersByChannel: currentReadiness.configuredProvidersByChannel,
+          timestamp: new Date().toISOString(),
+        }),
+        { status: statusCode, headers: { 'Content-Type': 'application/json' } },
+      );
+    }),
+  )
+  .get(
+    '/health/readiness',
+    withOpenApi(ObservabilityDocs.readiness, () => {
+      const status = appReadiness.getStatus();
+      const statusCode = status.ready ? 200 : 503;
+
+      return new Response(
+        JSON.stringify({
+          ready: status.ready,
+          uptime: process.uptime(),
+          checks: {
+            db: status.db,
+            redis: status.redis,
+            partitions: status.partitions,
+          },
+          circuitBreakers: {
+            counts: providerCircuitBreaker.getCounts(),
+            statuses: providerCircuitBreaker.getAllStatus(),
+          },
+          providers: {
+            configuredCount: status.configuredProvidersCount,
+            byChannel: status.configuredProvidersByChannel,
+          },
+          workers: status.activeWorkers,
+          bootstrappedAt: status.bootstrappedAt,
+          timestamp: new Date().toISOString(),
+        }),
+        { status: statusCode, headers: { 'Content-Type': 'application/json' } },
+      );
+    }),
+  )
+  .get(
+    '/health/liveness',
+    withOpenApi(ObservabilityDocs.liveness, () => {
+      return new Response(
+        JSON.stringify({
+          status: 'alive',
+          uptime: process.uptime(),
+          timestamp: new Date().toISOString(),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }),
+  )
+  .get(
+    '/metrics',
+    withOpenApi(ObservabilityDocs.metrics, async () => {
+      await refreshOperationalMetrics();
+      const metrics = await metricsRegistry.metrics();
+      return new Response(metrics, {
+        status: 200,
+        headers: { 'Content-Type': metricsRegistry.contentType },
+      });
+    }),
+  )
+  .get('/v1/auth/session', async (c) => {
+    const auth = await verifyApiAuth(c.req.header());
     return (
       auth.errorResponse ||
       Response.json({
@@ -221,35 +255,36 @@ const app = new Elysia()
       })
     );
   })
-  .use(messagingController)
-  .use(adminController)
-  .use(webhooksController)
-  .use(dlqController)
-  .use(sandboxController)
-  .use(suppressionsController)
-  .use(templatesController)
-  .use(webhookSubscriptionsController)
-  .use(batchesController)
-  .use(
-    openapi({
-      path: '/swagger',
-      documentation: {
-        info: OpenAPIInfo,
-        servers: OpenAPIServers,
-        tags: OpenAPITags,
-        components: {
-          schemas: OpenAPIComponentsSchemas,
-          securitySchemes: OpenAPISecuritySchemes,
-        },
-      },
-    }),
-  );
+  .route('/v1/messages', messagingController)
+  .route('/v1/admin', adminController)
+  .route('/v1', webhooksController)
+  .route('/v1/dlq', dlqController)
+  .route('/v1/sandbox', sandboxController)
+  .route('/v1/suppressions', suppressionsController)
+  .route('/v1/templates', templatesController)
+  .route('/v1/webhook-subscriptions', webhookSubscriptionsController)
+  .route('/v1/batches', batchesController);
+
+app.get('/swagger', (c) => c.html(renderScalarHtml('/swagger/json')));
+app.get('/swagger/json', () => {
+  cachedOpenApiJson ??= JSON.stringify(buildOpenApiDocument(app));
+  return new Response(cachedOpenApiJson, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+});
 
 if (env.NODE_ENV !== 'test' && import.meta.main) {
   shutdownOrchestrator.registerSignalListeners();
   bootstrapService()
     .then(() => {
-      app.listen({ port: env.PORT, hostname: '0.0.0.0', reusePort: true });
+      Bun.serve({
+        fetch: app.fetch,
+        port: env.PORT,
+        hostname: '0.0.0.0',
+        reusePort: true,
+        idleTimeout: 0,
+      });
       logger.info('Server', `🚀 Convey Service is running at http://localhost:${env.PORT}`);
       logger.info('Server', `📚 OpenAPI Documentation available at http://localhost:${env.PORT}/swagger`);
     })
