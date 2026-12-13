@@ -1,112 +1,84 @@
-import { Elysia, t } from 'elysia';
-import { BatchesDocs } from '../../openapi';
-import { authMiddleware } from '../auth/auth.middleware';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppEnv } from '../../http/env';
+import { parseJsonBody } from '../../http/validation';
+import { BatchesDocs, withOpenApi } from '../../openapi';
+import { requireAuth } from '../auth/auth.middleware';
 import { BatchesService } from './batches.service';
 
-export const batchesController = new Elysia({ prefix: '/v1/batches' })
-  .use(authMiddleware)
+const CreateBatchSchema = z.object({
+  totalCount: z.number().min(1),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const batchesController = new Hono<AppEnv>({ strict: false })
+  .use('*', requireAuth('shared-config'))
   .post(
     '/',
-    {
-      body: t.Object({
-        totalCount: t.Number({ minimum: 1, description: 'Total number of items in bulk dispatch' }),
-        metadata: t.Optional(t.Record(t.String(), t.Unknown(), { description: 'Custom batch metadata and labels' })),
-      }),
-      detail: BatchesDocs.createBatch,
-    },
-    async ({ body, auth, set }) => {
+    withOpenApi(BatchesDocs.createBatch, async (c) => {
+      const parsed = await parseJsonBody(c, CreateBatchSchema);
+      if (!parsed.ok) return parsed.response;
+
+      const auth = c.get('auth');
       const batch = await BatchesService.createBatch({
         tenantId: auth.tenantId,
         team: auth.team,
-        totalCount: body.totalCount,
-        metadata: body.metadata,
+        totalCount: parsed.data.totalCount,
+        metadata: parsed.data.metadata,
       });
 
-      set.status = 201;
-      return {
-        success: true,
-        batch,
-      };
-    },
+      return c.json({ success: true, batch }, 201);
+    }),
   )
   .get(
     '/',
-    {
-      detail: BatchesDocs.listBatches,
-    },
-    async ({ auth }) => {
+    withOpenApi(BatchesDocs.listBatches, async (c) => {
+      const auth = c.get('auth');
       const list = await BatchesService.listBatches(auth.tenantId, auth.team);
-      return {
-        success: true,
-        batches: list,
-      };
-    },
+      return c.json({ success: true, batches: list });
+    }),
   )
   .get(
     '/:batchId',
-    {
-      params: t.Object({
-        batchId: t.String({ description: 'Public batch identifier (`batch_<ULID>`)' }),
-      }),
-      detail: BatchesDocs.getBatch,
-    },
-    async ({ params, auth, set }) => {
-      const batch = await BatchesService.getBatch(auth.tenantId, auth.team, params.batchId);
+    withOpenApi(BatchesDocs.getBatch, async (c) => {
+      const auth = c.get('auth');
+      const batch = await BatchesService.getBatch(auth.tenantId, auth.team, c.req.param('batchId'));
       if (!batch) {
-        set.status = 404;
-        return { success: false, error: 'Batch not found' };
+        return c.json({ success: false, error: 'Batch not found' }, 404);
       }
-      return { success: true, batch };
-    },
+      return c.json({ success: true, batch });
+    }),
   )
   .post(
     '/:batchId/pause',
-    {
-      params: t.Object({
-        batchId: t.String({ description: 'Public batch identifier (`batch_<ULID>`)' }),
-      }),
-      detail: BatchesDocs.pauseBatch,
-    },
-    async ({ params, auth, set }) => {
-      const updated = await BatchesService.pauseBatch(auth.tenantId, auth.team, params.batchId);
+    withOpenApi(BatchesDocs.pauseBatch, async (c) => {
+      const auth = c.get('auth');
+      const updated = await BatchesService.pauseBatch(auth.tenantId, auth.team, c.req.param('batchId'));
       if (!updated) {
-        set.status = 404;
-        return { success: false, error: 'Batch not found or cannot be paused' };
+        return c.json({ success: false, error: 'Batch not found or cannot be paused' }, 404);
       }
-      return { success: true, batch: updated };
-    },
+      return c.json({ success: true, batch: updated });
+    }),
   )
   .post(
     '/:batchId/resume',
-    {
-      params: t.Object({
-        batchId: t.String({ description: 'Public batch identifier (`batch_<ULID>`)' }),
-      }),
-      detail: BatchesDocs.resumeBatch,
-    },
-    async ({ params, auth, set }) => {
-      const updated = await BatchesService.resumeBatch(auth.tenantId, auth.team, params.batchId);
+    withOpenApi(BatchesDocs.resumeBatch, async (c) => {
+      const auth = c.get('auth');
+      const updated = await BatchesService.resumeBatch(auth.tenantId, auth.team, c.req.param('batchId'));
       if (!updated) {
-        set.status = 404;
-        return { success: false, error: 'Batch not found or cannot be resumed' };
+        return c.json({ success: false, error: 'Batch not found or cannot be resumed' }, 404);
       }
-      return { success: true, batch: updated };
-    },
+      return c.json({ success: true, batch: updated });
+    }),
   )
   .post(
     '/:batchId/cancel',
-    {
-      params: t.Object({
-        batchId: t.String({ description: 'Public batch identifier (`batch_<ULID>`)' }),
-      }),
-      detail: BatchesDocs.cancelBatch,
-    },
-    async ({ params, auth, set }) => {
-      const updated = await BatchesService.cancelBatch(auth.tenantId, auth.team, params.batchId);
+    withOpenApi(BatchesDocs.cancelBatch, async (c) => {
+      const auth = c.get('auth');
+      const updated = await BatchesService.cancelBatch(auth.tenantId, auth.team, c.req.param('batchId'));
       if (!updated) {
-        set.status = 404;
-        return { success: false, error: 'Batch not found or cannot be cancelled' };
+        return c.json({ success: false, error: 'Batch not found or cannot be cancelled' }, 404);
       }
-      return { success: true, batch: updated };
-    },
+      return c.json({ success: true, batch: updated });
+    }),
   );
