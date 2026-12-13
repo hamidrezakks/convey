@@ -56,7 +56,7 @@ describe('Zero-Allocation Template Engine', () => {
   });
 
   it('should support preview endpoint via POST /v1/messages/templates/preview', async () => {
-    const res = await app.handle(
+    const res = await app.fetch(
       new Request('http://localhost/v1/messages/templates/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

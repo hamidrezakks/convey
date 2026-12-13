@@ -8,7 +8,7 @@ describe('Delivery Trace APM Waterfall & Timeline API', () => {
     const freshDb = await createFreshTestDb();
 
     // 1. Accept message
-    const sendRes = await app.handle(
+    const sendRes = await app.fetch(
       new Request('http://localhost/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -30,7 +30,7 @@ describe('Delivery Trace APM Waterfall & Timeline API', () => {
     const messageId = sendBody.messageId;
 
     // 2. Query delivery trace endpoint
-    const traceRes = await app.handle(
+    const traceRes = await app.fetch(
       new Request(`http://localhost/v1/messages/${messageId}/trace`, {
         method: 'GET',
       }),
@@ -67,7 +67,7 @@ describe('Delivery Trace APM Waterfall & Timeline API', () => {
   });
 
   it('should return 404 for non-existent message trace', async () => {
-    const res = await app.handle(
+    const res = await app.fetch(
       new Request('http://localhost/v1/messages/msg_01J8F6K2B4E9R8V7W6X5Y4Z999/trace', {
         method: 'GET',
       }),

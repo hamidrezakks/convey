@@ -74,7 +74,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
     '/messages/:id',
     withOpenApi(AdminDocs.messageDetails, async (c) => {
       try {
-        const details = await adminService.getMessageDetails(c.req.param('id'));
+        const details = await adminService.getMessageDetails(c.req.param('id') ?? '');
         if (!details) {
           return jsonResponse({ error: 'Message not found' }, 404);
         }
@@ -159,7 +159,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
   .delete(
     '/providers/configured/:id',
     withOpenApi(AdminDocs.providersDeleteConfigured, async (c) => {
-      const res = await adminService.deleteConfiguredProvider(c.req.param('id'));
+      const res = await adminService.deleteConfiguredProvider(c.req.param('id') ?? '');
       return jsonResponse(res, 200);
     }),
   )
@@ -210,7 +210,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
       }>(c);
       const action = b.action || 'FORCE_HALF_OPEN';
       const rampPercentage = b.rampPercentage || 20;
-      const res = await adminService.setProviderCircuitState(c.req.param('providerId'), action, rampPercentage);
+      const res = await adminService.setProviderCircuitState(c.req.param('providerId') ?? '', action, rampPercentage);
       return jsonResponse(res, 200);
     }),
   )
@@ -218,7 +218,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
   .post(
     '/providers/:providerId/canary',
     withOpenApi(AdminDocs.canaryProbe, async (c) => {
-      const res = await adminService.triggerCanaryProbe(c.req.param('providerId'));
+      const res = await adminService.triggerCanaryProbe(c.req.param('providerId') ?? '');
       return jsonResponse(res, 200);
     }),
   )
@@ -262,7 +262,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
   .delete(
     '/suppressions/:id',
     withOpenApi(AdminDocs.suppressionsDelete, async (c) => {
-      const res = await adminService.removeSuppression(c.req.param('id'));
+      const res = await adminService.removeSuppression(c.req.param('id') ?? '');
       return jsonResponse(res, 200);
     }),
   )
@@ -431,7 +431,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
   .get(
     '/reports/campaigns/:campaignId',
     withOpenApi(AdminDocs.reportsCampaignDetails, async (c) => {
-      const details = await ReportingService.getCampaignDetails(c.req.param('campaignId'), {
+      const details = await ReportingService.getCampaignDetails(c.req.param('campaignId') ?? '', {
         isSandbox: resolveSandboxFlag(c.req.query(), c.req.header()),
       });
       if (!details) {

@@ -95,7 +95,7 @@ export const suppressionsController = new Hono<AppEnv>({ strict: false })
     '/:id',
     withOpenApi(SuppressionsDocs.deleteSuppression, async (c) => {
       const auth = c.get('auth');
-      const deleted = await SuppressionsService.deleteSuppression(auth.team, c.req.param('id'));
+      const deleted = await SuppressionsService.deleteSuppression(auth.team, c.req.param('id') ?? '');
       if (!deleted) {
         return c.json({ error: 'Suppression record not found' }, 404);
       }

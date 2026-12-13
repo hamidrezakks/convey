@@ -115,7 +115,7 @@ export const messagingController = new Hono<AppEnv>({ strict: false })
     '/:messageId',
     withOpenApi(MessagingDocs.getMessageStatus, async (c) => {
       const traceHeader = c.get('traceHeader');
-      const messageId = c.req.param('messageId');
+      const messageId = c.req.param('messageId') ?? '';
       const includeTimeline = c.req.query('include') === 'timeline';
 
       const status = await ScopedMessagingService.getMessageStatus(
@@ -135,7 +135,7 @@ export const messagingController = new Hono<AppEnv>({ strict: false })
     '/:messageId/timeline',
     withOpenApi(MessagingDocs.getMessageTimeline, async (c) => {
       const traceHeader = c.get('traceHeader');
-      const messageId = c.req.param('messageId');
+      const messageId = c.req.param('messageId') ?? '';
 
       const status = await ScopedMessagingService.getMessageStatus(c.get('auth') as TenantScope, messageId, true);
       if (!status) {
@@ -149,7 +149,7 @@ export const messagingController = new Hono<AppEnv>({ strict: false })
     '/:messageId/trace',
     withOpenApi(MessagingDocs.getMessageTrace, async (c) => {
       const traceHeader = c.get('traceHeader');
-      const messageId = c.req.param('messageId');
+      const messageId = c.req.param('messageId') ?? '';
 
       const traceReport = await ScopedMessagingService.getMessageDeliveryTrace(c.get('auth') as TenantScope, messageId);
       if (!traceReport) {

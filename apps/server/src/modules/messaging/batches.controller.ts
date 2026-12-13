@@ -42,7 +42,7 @@ export const batchesController = new Hono<AppEnv>({ strict: false })
     '/:batchId',
     withOpenApi(BatchesDocs.getBatch, async (c) => {
       const auth = c.get('auth');
-      const batch = await BatchesService.getBatch(auth.tenantId, auth.team, c.req.param('batchId'));
+      const batch = await BatchesService.getBatch(auth.tenantId, auth.team, c.req.param('batchId') ?? '');
       if (!batch) {
         return c.json({ success: false, error: 'Batch not found' }, 404);
       }
@@ -53,7 +53,7 @@ export const batchesController = new Hono<AppEnv>({ strict: false })
     '/:batchId/pause',
     withOpenApi(BatchesDocs.pauseBatch, async (c) => {
       const auth = c.get('auth');
-      const updated = await BatchesService.pauseBatch(auth.tenantId, auth.team, c.req.param('batchId'));
+      const updated = await BatchesService.pauseBatch(auth.tenantId, auth.team, c.req.param('batchId') ?? '');
       if (!updated) {
         return c.json({ success: false, error: 'Batch not found or cannot be paused' }, 404);
       }
@@ -64,7 +64,7 @@ export const batchesController = new Hono<AppEnv>({ strict: false })
     '/:batchId/resume',
     withOpenApi(BatchesDocs.resumeBatch, async (c) => {
       const auth = c.get('auth');
-      const updated = await BatchesService.resumeBatch(auth.tenantId, auth.team, c.req.param('batchId'));
+      const updated = await BatchesService.resumeBatch(auth.tenantId, auth.team, c.req.param('batchId') ?? '');
       if (!updated) {
         return c.json({ success: false, error: 'Batch not found or cannot be resumed' }, 404);
       }
@@ -75,7 +75,7 @@ export const batchesController = new Hono<AppEnv>({ strict: false })
     '/:batchId/cancel',
     withOpenApi(BatchesDocs.cancelBatch, async (c) => {
       const auth = c.get('auth');
-      const updated = await BatchesService.cancelBatch(auth.tenantId, auth.team, c.req.param('batchId'));
+      const updated = await BatchesService.cancelBatch(auth.tenantId, auth.team, c.req.param('batchId') ?? '');
       if (!updated) {
         return c.json({ success: false, error: 'Batch not found or cannot be cancelled' }, 404);
       }

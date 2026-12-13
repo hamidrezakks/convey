@@ -1,5 +1,6 @@
-import type { Context, Env, Hono } from 'hono';
+import type { Context, Env, Hono, Input } from 'hono';
 import { inspectRoutes } from 'hono/dev';
+import type { AppEnv } from '../http/env';
 import {
   OpenAPIComponentsSchemas,
   OpenAPIInfo,
@@ -12,10 +13,10 @@ export type OpenApiOperationDoc = Record<string, unknown>;
 
 const routeDocs = new WeakMap<object, OpenApiOperationDoc>();
 
-export function withOpenApi<E extends Env>(
+export function withOpenApi<P extends string, E extends Env = AppEnv, I extends Input = Record<string, never>>(
   doc: OpenApiOperationDoc,
-  handler: (c: Context<E>) => Response | Promise<Response>,
-): (c: Context<E>) => Response | Promise<Response> {
+  handler: (c: Context<E, P, I>) => Response | Promise<Response>,
+): (c: Context<E, P, I>) => Response | Promise<Response> {
   routeDocs.set(handler, doc);
   return handler;
 }

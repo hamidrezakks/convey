@@ -20,8 +20,14 @@ export function createHttpMetrics(registry: Registry) {
 
   const middleware = createMiddleware(async (c, next) => {
     const method = SUPPORTED_METHODS.has(c.req.method) ? c.req.method : 'OTHER';
-    const concreteRoute = c.req.matchedRoutes.findLast((route) => route.handler.length < 2);
-    const path = concreteRoute?.path || '__unmatched__';
+    let path = '__unmatched__';
+    const matched = c.req.matchedRoutes;
+    for (let i = matched.length - 1; i >= 0; i--) {
+      if (matched[i].handler.length < 2) {
+        path = matched[i].path;
+        break;
+      }
+    }
     const started = performance.now();
     let status = 500;
     try {

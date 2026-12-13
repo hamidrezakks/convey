@@ -1,4 +1,4 @@
-import type { Context } from 'hono';
+import type { Context, Input } from 'hono';
 import type { z } from 'zod';
 import { ErrorCode } from '../modules/messaging/messaging.types';
 import type { AppEnv } from './env';
@@ -28,7 +28,11 @@ function buildValidationError(code: string, message: string, details: unknown, t
   );
 }
 
-export async function readOptionalJson<T = Record<string, unknown>>(c: Context<AppEnv>): Promise<T> {
+export async function readOptionalJson<
+  T = Record<string, unknown>,
+  P extends string = string,
+  I extends Input = Record<string, never>,
+>(c: Context<AppEnv, P, I>): Promise<T> {
   try {
     const parsed = await c.req.json();
     return (parsed ?? {}) as T;
@@ -37,8 +41,12 @@ export async function readOptionalJson<T = Record<string, unknown>>(c: Context<A
   }
 }
 
-export async function parseJsonBody<S extends z.ZodType>(
-  c: Context<AppEnv>,
+export async function parseJsonBody<
+  S extends z.ZodType,
+  P extends string = string,
+  I extends Input = Record<string, never>,
+>(
+  c: Context<AppEnv, P, I>,
   schema: S,
   options?: { code?: string; message?: string; transform?: (raw: unknown) => unknown },
 ): Promise<{ ok: true; data: z.infer<S> } | { ok: false; response: Response }> {
@@ -75,8 +83,8 @@ export async function parseJsonBody<S extends z.ZodType>(
   return { ok: true, data: parsed.data };
 }
 
-export function parseQuery<S extends z.ZodType>(
-  c: Context<AppEnv>,
+export function parseQuery<S extends z.ZodType, P extends string = string, I extends Input = Record<string, never>>(
+  c: Context<AppEnv, P, I>,
   schema: S,
   options?: { code?: string; message?: string },
 ): { ok: true; data: z.infer<S> } | { ok: false; response: Response } {

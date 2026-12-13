@@ -43,25 +43,25 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
   .get(
     '/webhooks/:provider',
     withOpenApi(WebhooksDocs.hubHandshake, (c) => {
-      return handleHubChallengeVerification(c.req.param('provider'), c.req.query());
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
     }),
   )
   .get(
     '/webhooks/:provider/status',
     withOpenApi(WebhooksDocs.hubStatusHandshake, (c) => {
-      return handleHubChallengeVerification(c.req.param('provider'), c.req.query());
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
     }),
   )
   .get(
     '/webhooks/:provider/incoming',
     withOpenApi(WebhooksDocs.hubIncomingHandshake, (c) => {
-      return handleHubChallengeVerification(c.req.param('provider'), c.req.query());
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
     }),
   )
   .get(
     '/webhooks/:provider/inbound',
     withOpenApi(WebhooksDocs.hubInboundHandshake, (c) => {
-      return handleHubChallengeVerification(c.req.param('provider'), c.req.query());
+      return handleHubChallengeVerification(c.req.param('provider') ?? '', c.req.query());
     }),
   )
 
@@ -71,7 +71,7 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
     withOpenApi(WebhooksDocs.ingestStatus, async (c) => {
       const rawBody = await c.req.text();
       const result = await WebhooksService.ingestWebhook(
-        c.req.param('provider'),
+        c.req.param('provider') ?? '',
         rawBody,
         c.req.header(),
         c.req.raw,
@@ -87,7 +87,7 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
     withOpenApi(WebhooksDocs.ingestIncoming, async (c) => {
       const rawBody = await c.req.text();
       const result = await WebhooksService.ingestWebhook(
-        c.req.param('provider'),
+        c.req.param('provider') ?? '',
         rawBody,
         c.req.header(),
         c.req.raw,
@@ -103,7 +103,7 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
     withOpenApi(WebhooksDocs.ingestInboundAlias, async (c) => {
       const rawBody = await c.req.text();
       const result = await WebhooksService.ingestWebhook(
-        c.req.param('provider'),
+        c.req.param('provider') ?? '',
         rawBody,
         c.req.header(),
         c.req.raw,
@@ -118,7 +118,12 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
     '/webhooks/:provider',
     withOpenApi(WebhooksDocs.ingestProviderWebhook, async (c) => {
       const rawBody = await c.req.text();
-      const result = await WebhooksService.ingestWebhook(c.req.param('provider'), rawBody, c.req.header(), c.req.raw);
+      const result = await WebhooksService.ingestWebhook(
+        c.req.param('provider') ?? '',
+        rawBody,
+        c.req.header(),
+        c.req.raw,
+      );
       return jsonResponse({ status: result.status, received: true }, resolveWebhookHttpStatus(result.status));
     }),
   )
@@ -127,7 +132,7 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
   .get(
     '/t/:token',
     withOpenApi(WebhooksDocs.openTrackingPixel, async (c) => {
-      await WebhooksService.ingestTrackingPixel(c.req.param('token'));
+      await WebhooksService.ingestTrackingPixel(c.req.param('token') ?? '');
       return buildPixelGifResponse();
     }),
   )

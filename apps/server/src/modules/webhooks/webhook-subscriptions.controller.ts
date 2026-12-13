@@ -44,7 +44,11 @@ export const webhookSubscriptionsController = new Hono<AppEnv>({ strict: false }
     '/:id',
     withOpenApi(WebhookSubscriptionsDocs.deleteSubscription, async (c) => {
       const auth = c.get('auth');
-      const deleted = await WebhookSubscriptionsService.deleteSubscription(auth.tenantId, auth.team, c.req.param('id'));
+      const deleted = await WebhookSubscriptionsService.deleteSubscription(
+        auth.tenantId,
+        auth.team,
+        c.req.param('id') ?? '',
+      );
       if (!deleted) {
         return c.json({ error: 'Subscription not found' }, 404);
       }
