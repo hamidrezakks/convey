@@ -1,5 +1,7 @@
-import type { Elysia } from 'elysia';
+import { createMiddleware } from 'hono/factory';
 import { Counter, Histogram, type Registry } from 'prom-client';
+
+const SUPPORTED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
 export function createHttpMetrics(registry: Registry) {
   const requests = new Counter({
@@ -15,48 +17,21 @@ export function createHttpMetrics(registry: Registry) {
     buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
     registers: [registry],
   });
-  function instrument(app: Elysia) {
-    let patterns: Array<{ method: string; path: string; regex: RegExp }> = [];
-    let routeCount = -1;
-    return app.wrap((next) => async (request, ...rest) => {
-      if (routeCount !== app.routes.length) {
-        patterns = app.routes.map(({ method, path }) => ({
-          method,
-          path,
-          regex: new RegExp(
-            `^${path
-              .split('/')
-              .map((segment) =>
-                segment.startsWith(':')
-                  ? '[^/]+'
-                  : segment === '*'
-                    ? '.*'
-                    : segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-              )
-              .join('/')}/*$`,
-          ),
-        }));
-        routeCount = app.routes.length;
-      }
-      const method = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].includes(request.method)
-        ? request.method
-        : 'OTHER';
-      const pathname = new URL(request.url).pathname;
-      const candidates = patterns.filter((entry) => entry.method === request.method || entry.method === 'ALL');
-      const matched =
-        candidates.find((entry) => entry.path === pathname) || candidates.find((entry) => entry.regex.test(pathname));
-      const path = matched?.path || '__unmatched__';
-      const started = performance.now();
-      let status = 500;
-      try {
-        const response = await next(request, ...rest);
-        status = response.status;
-        return response;
-      } finally {
-        requests.inc({ method, path, status: String(status) });
-        duration.observe({ method, path }, (performance.now() - started) / 1000);
-      }
-    });
-  }
-  return { requests, duration, instrument };
+
+  const middleware = createMiddleware(async (c, next) => {
+    const method = SUPPORTED_METHODS.has(c.req.method) ? c.req.method : 'OTHER';
+    const concreteRoute = c.req.matchedRoutes.findLast((route) => route.handler.length < 2);
+    const path = concreteRoute?.path || '__unmatched__';
+    const started = performance.now();
+    let status = 500;
+    try {
+      await next();
+      status = c.res.status;
+    } finally {
+      requests.inc({ method, path, status: String(status) });
+      duration.observe({ method, path }, (performance.now() - started) / 1000);
+    }
+  });
+
+  return { requests, duration, middleware };
 }

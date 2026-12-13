@@ -17,14 +17,13 @@
   "dependencies": {
     "@convey/shared": "workspace:*",
     "@elysia/cors": "2.0.0-beta.1",
-    "drizzle-orm": "^1.0.0-rc.4",
-    "elysia": "2.0.0-beta.6",
-    "ioredis": "^5.9.1",
-    "postgres": "^3.4.8",
+    "drizzle-orm": "1.0.0-rc.5-5935859",
+    "elysia": "2.0.0-beta.29",
+    "hono": "^4.13.26",
     "typebox": "^1.3.16",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "1.4.2"
   }
 }

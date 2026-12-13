@@ -1,3 +1,12 @@
+export interface OpenAPISecurityScheme {
+  type: 'apiKey' | 'http' | 'oauth2' | 'openIdConnect' | 'mutualTLS';
+  in?: 'query' | 'header' | 'cookie';
+  name?: string;
+  scheme?: string;
+  bearerFormat?: string;
+  description?: string;
+}
+
 /**
  * Convey Enterprise Communication Service - Master OpenAPI 3.1 Documentation & Specification
  *
@@ -103,7 +112,7 @@ export const OpenAPISecuritySchemes = {
     bearerFormat: 'API_KEY',
     description: 'Bearer token authentication header (`Authorization: Bearer <api_key>`).',
   },
-};
+} satisfies Record<string, OpenAPISecurityScheme>;
 
 export const CommonHeaders = {
   traceparent: {
@@ -809,7 +818,7 @@ export const OpenAPIComponentsSchemas = {
     },
     required: ['status', 'ready', 'uptime', 'db', 'redis', 'timestamp'],
   },
-};
+} satisfies Record<string, Record<string, unknown>>;
 
 // ============================================================================
 // 2. EXHAUSTIVE MULTI-CHANNEL REQUEST EXAMPLES

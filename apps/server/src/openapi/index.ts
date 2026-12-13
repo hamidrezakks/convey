@@ -21,3 +21,4 @@ export const WebhooksDocs: Record<string, OpenApiDoc> = _WebhooksDocs;
 export const WebhookSubscriptionsDocs: Record<string, OpenApiDoc> = _WebhookSubscriptionsDocs;
 
 export * from './openapi.docs';
+export * from './registry';
