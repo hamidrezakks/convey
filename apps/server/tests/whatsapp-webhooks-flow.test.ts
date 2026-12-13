@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Elysia } from 'elysia';
+import { Hono } from 'hono';
 import { CequensWhatsappChatAdapter } from '../src/modules/providers/chat/cequens-whatsapp/cequens-whatsapp.adapter';
 import { TwilioWhatsappChatAdapter } from '../src/modules/providers/chat/twilio-whatsapp/twilio-whatsapp.adapter';
 import { WhatsappBusinessChatAdapter } from '../src/modules/providers/chat/whatsapp-business/whatsapp-business.adapter';
@@ -10,7 +10,7 @@ import { WhatsAppTemplateEngine } from '../src/modules/providers/whatsapp/templa
 import { webhooksController } from '../src/modules/webhooks/webhooks.controller';
 
 describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows', () => {
-  const app = new Elysia().use(webhooksController);
+  const app = new Hono({ strict: false }).route('/v1', webhooksController);
   const testPhone = '+15550998877';
   const testProviderId = 'whatsapp-business';
   const verifyToken = 'convey_wh_test_secret_789';
@@ -30,7 +30,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
 
   describe('1. Meta Webhook Handshake Verification (GET)', () => {
     it('should verify challenge on GET /v1/webhooks/whatsapp-business with valid token', async () => {
-      const response = await app.handle(
+      const response = await app.fetch(
         new Request(
           `http://localhost/v1/webhooks/whatsapp-business?hub.mode=subscribe&hub.challenge=99887766&hub.verify_token=${verifyToken}`,
           { method: 'GET' },
@@ -43,7 +43,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
     });
 
     it('should verify challenge on GET /v1/webhooks/whatsapp/status and /v1/webhooks/whatsapp/incoming', async () => {
-      const statusRes = await app.handle(
+      const statusRes = await app.fetch(
         new Request(
           `http://localhost/v1/webhooks/whatsapp/status?hub.mode=subscribe&hub.challenge=status_challenge_123&hub.verify_token=${verifyToken}`,
           { method: 'GET' },
@@ -52,7 +52,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
       expect(statusRes.status).toBe(200);
       expect(await statusRes.text()).toBe('status_challenge_123');
 
-      const incomingRes = await app.handle(
+      const incomingRes = await app.fetch(
         new Request(
           `http://localhost/v1/webhooks/whatsapp/incoming?hub.mode=subscribe&hub.challenge=incoming_challenge_456&hub.verify_token=${verifyToken}`,
           { method: 'GET' },
@@ -61,7 +61,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
       expect(incomingRes.status).toBe(200);
       expect(await incomingRes.text()).toBe('incoming_challenge_456');
 
-      const inboundAliasRes = await app.handle(
+      const inboundAliasRes = await app.fetch(
         new Request(
           `http://localhost/v1/webhooks/whatsapp/inbound?hub.mode=subscribe&hub.challenge=inbound_challenge_789&hub.verify_token=${verifyToken}`,
           { method: 'GET' },
@@ -72,7 +72,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
     });
 
     it('should reject handshake with 403 when verify_token is invalid', async () => {
-      const response = await app.handle(
+      const response = await app.fetch(
         new Request(
           'http://localhost/v1/webhooks/whatsapp-business?hub.mode=subscribe&hub.challenge=12345&hub.verify_token=wrong_token',
           { method: 'GET' },
@@ -83,7 +83,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
     });
 
     it('should reject handshake when hub.mode is not subscribe', async () => {
-      const response = await app.handle(
+      const response = await app.fetch(
         new Request(
           `http://localhost/v1/webhooks/whatsapp-business?hub.mode=unsubscribe&hub.challenge=12345&hub.verify_token=${verifyToken}`,
           { method: 'GET' },
@@ -120,7 +120,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
         ],
       };
 
-      const response = await app.handle(
+      const response = await app.fetch(
         new Request('http://localhost/v1/webhooks/whatsapp/status', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-event-id': `status-route-${Date.now()}` },
@@ -159,7 +159,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
         ],
       };
 
-      const res1 = await app.handle(
+      const res1 = await app.fetch(
         new Request('http://localhost/v1/webhooks/whatsapp/incoming', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-event-id': `incoming-route-${Date.now()}-1` },
@@ -168,7 +168,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
       );
       expect(res1.status).toBe(200);
 
-      const res2 = await app.handle(
+      const res2 = await app.fetch(
         new Request('http://localhost/v1/webhooks/whatsapp/inbound', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-event-id': `inbound-route-${Date.now()}-2` },
@@ -179,7 +179,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
     });
 
     it('should accept Twilio WhatsApp status & incoming webhooks', async () => {
-      const statusRes = await app.handle(
+      const statusRes = await app.fetch(
         new Request('http://localhost/v1/webhooks/twilio-whatsapp/status', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-event-id': `twilio-status-${Date.now()}` },
@@ -188,7 +188,7 @@ describe('WhatsApp Dual-Webhook Architecture & 24-Hour Cost Optimization Flows',
       );
       expect(statusRes.status).toBe(200);
 
-      const incomingRes = await app.handle(
+      const incomingRes = await app.fetch(
         new Request('http://localhost/v1/webhooks/twilio-whatsapp/incoming', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-event-id': `twilio-incoming-${Date.now()}` },
