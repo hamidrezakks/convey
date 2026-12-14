@@ -332,7 +332,18 @@ export class PreferencesService {
     await db
       .update(recipientPreferences)
       .set({
-        channelPreferences: { email: false, sms: false, push: false, chat: false },
+        channelPreferences: {
+          email: false,
+          sms: false,
+          push: false,
+          chat: false,
+          whatsapp: false,
+          [Channel.EMAIL]: false,
+          [Channel.SMS]: false,
+          [Channel.PUSH]: false,
+          [Channel.CHAT]: false,
+          [Channel.WHATSAPP]: false,
+        },
         updatedAt: new Date(),
       })
       .where(eq(recipientPreferences.id, pref.id));

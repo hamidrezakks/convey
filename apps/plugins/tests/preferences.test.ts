@@ -103,6 +103,8 @@ describe('Plugins App: Recipient Preferences & Consent Governance', () => {
 
       const updatedPref = await PreferencesService.getPreferences(testTenant, userUnsub);
       expect(updatedPref?.channelPreferences[Channel.EMAIL]).toBe(false);
+      expect(updatedPref?.channelPreferences[Channel.WHATSAPP]).toBe(false);
+      expect((updatedPref?.channelPreferences as Record<string, boolean> | undefined)?.whatsapp).toBe(false);
     });
   });
 });
