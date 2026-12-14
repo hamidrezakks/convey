@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-14
 - **Status**: Draft for review
-- **Scope**: Pre-launch hardening across `apps/server`, `apps/plugins`, `apps/web`, PostgreSQL canonical schema, DragonflyDB/BullMQ configuration, Dockerfiles/Compose, and operational tests
+- **Scope**: Pre-launch hardening across `apps/server`, `apps/plugins`, `apps/web`, PostgreSQL canonical schema, DragonflyDB/BullMQ configuration, Dockerfiles/Compose, root & workspace dependency manifests (`package.json`, `bun.lock`, `apps/gateway/go.mod`), and operational tests
 
 ---
 
@@ -214,7 +214,45 @@ Guard multi-replica background maintenance with transaction-scoped PostgreSQL ad
 
 ---
 
-## 6. Testing & Verification Plan
+## 6. Dependency & Package Upgrades to Latest
+
+### 6.1 Upgrade Strategy & Guardrails
+- **Two-Stage Isolation**: Upgrade dependencies in two separate, independently verified commits — **Stage A** (semver minor/patch bumps, Drizzle RC bump, and Go gateway module updates) followed by **Stage B** (major version upgrades) — so minor/patch churn never masks major-version regressions.
+- **Workspace Manifest Consistency**: Update matching package ranges consistently across root `package.json` and all workspace manifests (`apps/server/package.json`, `apps/plugins/package.json`, `apps/web/package.json`, `apps/mock-server/package.json`, `packages/sdk/package.json`, `packages/shared/package.json`, and `apps/website/package.json` only — never modifying uncommitted `apps/website/content/` or `apps/website/src/` files) so `bun.lock` does not retain duplicate versions.
+- **Pre-Release Package Guardrails**:
+  - Never run `bun update --latest` blindly on `drizzle-orm` or `drizzle-kit`: their npm `latest` dist-tags (`0.45.4` / `0.31.11`) are older than the `1.0.0-rc.*` line (`1.0.0-rc.5-5935859`) and would downgrade off `drizzle-orm/bun-sql/postgres` v1. Pin/update both explicitly to the latest `rc` tag (`1.0.0-rc.6`).
+  - Keep `@types/bun` and `bun-types` pinned to match `.bun-version` (`1.4.5`) unless the Bun runtime itself is upgraded.
+  - Keep `@azure/communication-sms` (`1.2.0-beta.4`) and `@base-ui-components/react` (`1.0.0-rc.0`) on their current latest tags.
+
+### 6.2 Stage A — Semver Minor/Patch, Drizzle RC & Go Module Upgrades
+- **Root / `@convey/server` / `@convey/plugins` / `@convey/sdk`**:
+  - `zod`: `^4.4.3` -> `^4.6.7`
+  - `bullmq`: `^6.1.2` -> `^6.7.14`
+  - `pino`: `^10.3.1` -> `^10.4.0`
+  - `@aws-sdk/client-sesv2`: `^3.749.0` -> `^3.1189.0`
+  - `@aws-sdk/client-sns`: `3.1140.0` -> `^3.1189.0`
+  - `nodemailer`: `10.0.10` -> `^10.6.7`
+  - `@biomejs/biome`: `^2.5.8` -> `^2.6.11`
+  - `@types/node`: `^26.2.0` -> `^26.6.12`
+  - `drizzle-orm` & `drizzle-kit`: `1.0.0-rc.5-5935859` -> `1.0.0-rc.6`
+- **Web Console (`@convey/web`)**:
+  - `@tanstack/react-query` (`^5.108.7`), `@tanstack/react-router` (`^1.171.0`), `ky` (`^2.3.0`), `lucide-react` (`^1.91.0`), `react` & `react-dom` (`^19.3.1`), `recharts` (`^3.11.3`), `tailwind-merge` (`^3.7.3`), `@tailwindcss/vite` & `tailwindcss` (`^4.3.5`), `@testing-library/react` (`^16.3.3`), `@types/react` (`^19.3.3`), `@types/react-dom` (`^19.3.0`), `@vitejs/plugin-react` (`^6.3.1`), `autoprefixer` (`^10.7.1`), `postcss` (`^8.5.35`), `vite` (`^8.4.3`).
+- **Website Manifest (`apps/website/package.json` only)**:
+  - `next` (`^16.5.1`), `fumadocs-core` & `fumadocs-ui` (`^16.20.5`), `react` & `react-dom` (`19.3.1`), `lucide-react` (`^1.91.0`), `tailwindcss` & `@tailwindcss/postcss` (`^4.3.5`), `postcss` (`^8.5.35`), `tailwind-merge` (`^3.7.3`), `@types/node` (`^26.6.12`), `@types/react` (`^19.3.3`), `@types/react-dom` (`^19.3.0`).
+- **Go Gateway (`apps/gateway/go.mod`) & SDKs (`packages/sdk-go`, `packages/sdk-py`)**:
+  - Run `go get -u ./... && go mod tidy` in `apps/gateway` and verify with `bun run test:gateway`.
+  - `packages/sdk-go` and `packages/sdk-py` have zero runtime dependencies; verify both with `bun run test:sdks`.
+
+### 6.3 Stage B — Major Version Upgrades with Compatibility Verification
+- `hono`: `^4.13.26` -> `^5.0.3` across root, `@convey/server`, and `@convey/plugins`. Audit `hono/cors`, `hono/dev` (`inspectRoutes`), `hono/factory` (`createMiddleware`), `hono/body-limit`, `{ strict: false }`, `c.req.matchedRoutes`, `app.routes`, and `Context`/`Hono<E>` TypeScript generics.
+- `twilio`: `^5.4.3` -> `^6.4.0` across root and `@convey/server`. Verify SMS, WhatsApp, and Twilio webhook signature verification adapters and tests.
+- `@slack/web-api`: `^7.8.0` -> `^8.8.0` across root and `@convey/server`. Verify Slack adapter and tests.
+- `happy-dom`: `^20.11.2` -> `^21.0.4` in `@convey/web`. Verify `apps/web/tests/setup.ts` and `bun run test:web`.
+- `fumadocs-mdx` (`apps/website/package.json`): Attempt `^15.3.1` -> `^16.1.2` and verify `bun --filter @convey/website generate` + `bun run typecheck`. If `fumadocs-mdx@16` requires source changes inside the pre-existing uncommitted `apps/website/content/` or `apps/website/src/` files, pin `fumadocs-mdx` at `^15.6.6` (latest v15) and record the constraint.
+
+---
+
+## 7. Testing & Verification Plan
 
 ### Unit & Integration Test Coverage
 - **Queues & Workers**:
@@ -243,5 +281,8 @@ Run all workspace checks after implementation:
 - `bun test`
 - `bun run test:plugins`
 - `bun run test:web`
+- `bun run test:gateway`
+- `bun run test:sdks`
+- `bun run build`
 - `bun run qualification:recovery`
 - `bun run qualification:containers`
