@@ -1,41 +1,35 @@
-import { ArchitectureVisualizer } from '@/components/landing/ArchitectureVisualizer';
-import { BenchmarkSection } from '@/components/landing/BenchmarkSection';
-import { CodeRecipesSection } from '@/components/landing/CodeRecipesSection';
+import { ApiStudioSection } from '@/components/landing/ApiStudioSection';
 import { ComparisonSection } from '@/components/landing/ComparisonSection';
-import { FeatureGrid } from '@/components/landing/FeatureGrid';
+import { ConsoleShowcaseSection } from '@/components/landing/ConsoleShowcaseSection';
 import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
 import { HeroSection } from '@/components/landing/HeroSection';
-import { OmnichannelPlayground } from '@/components/landing/OmnichannelPlayground';
-import { ProviderMatrixSection } from '@/components/landing/ProviderMatrixSection';
-import { WhatsAppRoiCalculator } from '@/components/landing/WhatsAppRoiCalculator';
+import { PipelineSimulatorSection } from '@/components/landing/PipelineSimulatorSection';
+import { ProofAndProvidersSection } from '@/components/landing/ProofAndProvidersSection';
 import { Footer } from '@/components/layout/Footer';
 import { Navbar } from '@/components/layout/Navbar';
 
 export default function HomePage() {
   return (
-    <div className="dark min-h-screen bg-[#070b12] text-slate-100 flex flex-col font-sans selection:bg-sky-500/20 selection:text-sky-300">
+    <div className="min-h-screen bg-white text-zinc-950 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
-      {/* Top Navbar */}
+      {/* Sticky Light Frosted Navbar */}
       <Navbar />
 
-      {/* Main Content Sections */}
+      {/* 7 Distinct Light Editorial Bands + Obsidian Code/Console Windows */}
       <main id="main-content" className="flex-1" tabIndex={-1}>
         <HeroSection />
+        <PipelineSimulatorSection />
+        <ConsoleShowcaseSection />
+        <ApiStudioSection />
         <ComparisonSection />
-        <OmnichannelPlayground />
-        <CodeRecipesSection />
-        <ArchitectureVisualizer />
-        <WhatsAppRoiCalculator />
-        <ProviderMatrixSection />
-        <BenchmarkSection />
-        <FeatureGrid />
+        <ProofAndProvidersSection />
         <FinalCtaSection />
       </main>
 
-      {/* Footer */}
+      {/* Clean Alabaster Footer */}
       <Footer />
     </div>
   );

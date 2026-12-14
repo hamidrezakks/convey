@@ -20,17 +20,15 @@ export function FinalCtaSection() {
   };
 
   return (
-    <section className="py-16 sm:py-20 bg-[#080c14] border-t border-slate-800/80 relative overflow-hidden">
-      <div className="absolute inset-0 bg-grid-pattern opacity-25 pointer-events-none" aria-hidden="true" />
-
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-sky-500/25 bg-gradient-to-br from-[#0c1424] via-[#090d16] to-[#0b1020] p-6 sm:p-10 lg:p-12 text-center space-y-6 shadow-2xl">
+    <section className="py-16 sm:py-24 bg-white">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="obsidian-window rounded-3xl p-8 sm:p-12 lg:p-14 text-center space-y-6">
           <div className="space-y-3 max-w-2xl mx-auto">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white font-display tracking-tight">
               Evaluate Convey Locally in 30 Seconds
             </h2>
-            <p className="text-xs sm:text-base text-slate-300 leading-relaxed">
-              Start the zero-dependency Go Gateway simulator right from the repository root, or spin up the full Bun +
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Start the zero-dependency Go Gateway simulator straight from the repository root, or boot the full Bun +
               PostgreSQL 18 + BullMQ stack with one migration command.
             </p>
           </div>
@@ -67,7 +65,7 @@ export function FinalCtaSection() {
             <Link href="/docs/quickstart" className="w-full sm:w-auto">
               <Button
                 size="lg"
-                variant="primary"
+                variant="inverse"
                 className="w-full sm:w-auto"
                 leftIcon={<BookOpen className="w-4 h-4" aria-hidden="true" />}
                 rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
@@ -78,8 +76,8 @@ export function FinalCtaSection() {
             <Link href="/docs/examples" className="w-full sm:w-auto">
               <Button
                 size="lg"
-                variant="secondary"
-                className="w-full sm:w-auto"
+                variant="ghost"
+                className="w-full sm:w-auto text-slate-200 hover:text-white hover:bg-slate-800/80 border border-slate-700"
                 leftIcon={<Code2 className="w-4 h-4 text-sky-400" aria-hidden="true" />}
               >
                 Explore 4-Lang Examples
@@ -91,7 +89,11 @@ export function FinalCtaSection() {
               rel="noopener noreferrer"
               className="w-full sm:w-auto"
             >
-              <Button size="lg" variant="outline" className="w-full sm:w-auto">
+              <Button
+                size="lg"
+                variant="ghost"
+                className="w-full sm:w-auto text-slate-300 hover:text-white hover:bg-slate-800/80 border border-slate-800"
+              >
                 View on GitHub
               </Button>
             </a>

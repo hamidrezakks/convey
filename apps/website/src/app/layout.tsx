@@ -38,8 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="bg-fd-background text-fd-foreground antialiased selection:bg-cyan-500/20 selection:text-cyan-300 min-h-screen">
-        <RootProvider theme={{ enabled: true, defaultTheme: 'dark' }}>{children}</RootProvider>
+      <body className="bg-fd-background text-fd-foreground antialiased selection:bg-blue-100 selection:text-blue-900 min-h-screen">
+        <RootProvider theme={{ enabled: true, defaultTheme: 'light' }}>{children}</RootProvider>
       </body>
     </html>
   );
