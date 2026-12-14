@@ -1,4 +1,5 @@
 import { createMiddleware } from 'hono/factory';
+import { matchedRoutes } from 'hono/route';
 import { Counter, Histogram, type Registry } from 'prom-client';
 
 const SUPPORTED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
@@ -21,7 +22,7 @@ export function createHttpMetrics(registry: Registry) {
   const middleware = createMiddleware(async (c, next) => {
     const method = SUPPORTED_METHODS.has(c.req.method) ? c.req.method : 'OTHER';
     let path = '__unmatched__';
-    const matched = c.req.matchedRoutes;
+    const matched = matchedRoutes(c);
     for (let i = matched.length - 1; i >= 0; i--) {
       if (matched[i].handler.length < 2) {
         path = matched[i].path;
