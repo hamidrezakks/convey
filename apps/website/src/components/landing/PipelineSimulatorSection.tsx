@@ -240,10 +240,16 @@ export function PipelineSimulatorSection() {
   };
 
   const getEdgeStroke = (edgeId: string) => {
-    if (scenario.faultEdges.includes(edgeId)) return { color: '#e11d48', dashed: false, animate: false, width: 2.5 };
-    if (scenario.rerouteEdges.includes(edgeId)) return { color: '#d97706', dashed: true, animate: true, width: 2.5 };
-    if (scenario.activeEdges.includes(edgeId)) return { color: '#2563eb', dashed: true, animate: true, width: 2.25 };
-    return { color: '#e4e4e7', dashed: false, animate: false, width: 1.5 };
+    if (scenario.faultEdges.includes(edgeId)) {
+      return { color: '#e11d48', dashed: false, animate: false, width: 2.5, priority: 3 };
+    }
+    if (scenario.rerouteEdges.includes(edgeId)) {
+      return { color: '#d97706', dashed: true, animate: true, width: 2.5, priority: 2 };
+    }
+    if (scenario.activeEdges.includes(edgeId)) {
+      return { color: '#2563eb', dashed: true, animate: true, width: 2.25, priority: 1 };
+    }
+    return { color: '#e4e4e7', dashed: false, animate: false, width: 1.5, priority: 0 };
   };
 
   const renderEdge = (id: string, d: string) => {
@@ -255,12 +261,26 @@ export function PipelineSimulatorSection() {
         fill="none"
         stroke={s.color}
         strokeWidth={s.width}
+        vectorEffect="non-scaling-stroke"
         strokeDasharray={s.dashed ? '6 6' : undefined}
         strokeLinecap="round"
         className={s.animate ? 'animate-flow-dash' : undefined}
       />
     );
   };
+
+  const desktopEdges = [
+    { id: 'caller-gateway', d: 'M 160 96 C 190 96, 190 44, 220 44' },
+    { id: 'caller-redis', d: 'M 160 110 C 260 110, 355 110, 430 52' },
+    { id: 'caller-postgres', d: 'M 160 124 C 240 170, 330 170, 430 170' },
+    { id: 'gateway-redis', d: 'M 380 44 L 430 44' },
+    { id: 'gateway-postgres', d: 'M 380 60 C 405 60, 405 158, 430 158' },
+    { id: 'postgres-bullmq', d: 'M 590 170 L 640 170' },
+    { id: 'bullmq-whatsapp', d: 'M 790 154 C 815 154, 815 44, 840 44' },
+    { id: 'bullmq-sms', d: 'M 790 170 L 840 170' },
+    { id: 'whatsapp-sms', d: 'M 920 75 L 920 138' },
+    { id: 'sms-webhook', d: 'M 920 201 L 920 220' },
+  ].sort((a, b) => getEdgeStroke(a.id).priority - getEdgeStroke(b.id).priority);
 
   const renderNodeCard = (id: NodeId, className = '') => {
     const meta = NODE_DETAILS[id];
@@ -358,70 +378,60 @@ export function PipelineSimulatorSection() {
             </Badge>
           </div>
 
-          {/* Desktop Connected SVG + Node Grid */}
-          <div className="relative">
-            {/* SVG Edges Layer (Desktop lg+) */}
-            <svg
-              viewBox="0 0 960 220"
-              className="hidden lg:block w-full h-[220px] pointer-events-none"
-              role="img"
-              aria-label={`Pipeline flow diagram for ${scenario.label}`}
-            >
-              {/* Caller -> Go Gateway (top) -> Redis / PG */}
-              {renderEdge('caller-gateway', 'M 154 74 C 185 74, 195 39, 221 39')}
-              {renderEdge('caller-redis', 'M 154 92 C 245 102, 330 96, 384 52 L 403 44')}
-              {renderEdge('caller-postgres', 'M 154 106 C 235 150, 320 155, 403 155')}
-              {renderEdge('gateway-redis', 'M 365 39 L 403 39')}
-              {renderEdge('gateway-postgres', 'M 365 56 C 384 72, 384 140, 403 145')}
-              {/* Postgres -> BullMQ */}
-              {renderEdge('postgres-bullmq', 'M 557 155 L 595 155')}
-              {/* BullMQ -> WhatsApp (top) & SMS (bottom) */}
-              {renderEdge('bullmq-whatsapp', 'M 730 140 C 750 130, 748 45, 768 39')}
-              {renderEdge('bullmq-sms', 'M 730 155 L 768 155')}
-              {/* WhatsApp -> SMS Fallback reroute */}
-              {renderEdge('whatsapp-sms', 'M 845 70 L 845 124')}
-              {/* SMS -> Webhook */}
-              {renderEdge('sms-webhook', 'M 922 155 L 952 155')}
-            </svg>
+          {/* Mobile/Tablet Responsive Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:hidden">
+            {renderNodeCard('caller')}
+            {renderNodeCard('gateway')}
+            {renderNodeCard('redis')}
+            {renderNodeCard('postgres')}
+            {renderNodeCard('bullmq')}
+            {renderNodeCard('whatsapp')}
+            {renderNodeCard('sms')}
+            {renderNodeCard('webhook')}
+          </div>
 
-            {/* Positioned Nodes on Desktop, Clean Responsive Grid on Mobile/Tablet */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:hidden">
-              {renderNodeCard('caller')}
-              {renderNodeCard('gateway')}
-              {renderNodeCard('redis')}
-              {renderNodeCard('postgres')}
-              {renderNodeCard('bullmq')}
-              {renderNodeCard('whatsapp')}
-              {renderNodeCard('sms')}
-              {renderNodeCard('webhook')}
-            </div>
+          {/* Desktop Connected SVG + Node Layer */}
+          <div className="space-y-4">
+            <div className="relative hidden lg:block h-[220px]">
+              <svg
+                viewBox="0 0 1000 220"
+                preserveAspectRatio="none"
+                className="w-full h-full pointer-events-none"
+                role="img"
+                aria-label={`Pipeline flow diagram for ${scenario.label}`}
+              >
+                {desktopEdges.map((edge) => renderEdge(edge.id, edge.d))}
+              </svg>
 
-            <div className="hidden lg:block absolute inset-0 pointer-events-none z-10">
-              <div className="relative w-full h-full">
-                <div className="pointer-events-auto absolute left-0 top-[54px] w-[16%]">{renderNodeCard('caller')}</div>
-                <div className="pointer-events-auto absolute left-[23%] top-[8px] w-[15%]">
-                  {renderNodeCard('gateway')}
-                </div>
-                <div className="pointer-events-auto absolute left-[42%] top-[8px] w-[16%]">
-                  {renderNodeCard('redis')}
-                </div>
-                <div className="pointer-events-auto absolute left-[42%] top-[124px] w-[16%]">
-                  {renderNodeCard('postgres')}
-                </div>
-                <div className="pointer-events-auto absolute left-[62%] top-[124px] w-[14%]">
-                  {renderNodeCard('bullmq')}
-                </div>
-                <div className="pointer-events-auto absolute left-[80%] top-[8px] w-[16%]">
-                  {renderNodeCard('whatsapp')}
-                </div>
-                <div className="pointer-events-auto absolute left-[80%] top-[124px] w-[16%]">
-                  {renderNodeCard('sms')}
+              <div className="absolute inset-0 pointer-events-none z-10">
+                <div className="relative w-full h-full">
+                  <div className="pointer-events-auto absolute left-0 top-[78px] w-[16%]">
+                    {renderNodeCard('caller')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[22%] top-[12px] w-[16%]">
+                    {renderNodeCard('gateway')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[43%] top-[12px] w-[16%]">
+                    {renderNodeCard('redis')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[43%] top-[138px] w-[16%]">
+                    {renderNodeCard('postgres')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[64%] top-[138px] w-[15%]">
+                    {renderNodeCard('bullmq')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[84%] top-[12px] w-[16%]">
+                    {renderNodeCard('whatsapp')}
+                  </div>
+                  <div className="pointer-events-auto absolute left-[84%] top-[138px] w-[16%]">
+                    {renderNodeCard('sms')}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Bottom Webhook Summary Strip on Desktop */}
-            <div className="hidden lg:flex items-center justify-between gap-4 mt-4 pt-4 border-t border-zinc-100">
+            <div className="hidden lg:flex items-center justify-between gap-4 pt-4 border-t border-zinc-100">
               <div className="flex items-center gap-4 text-[11px] font-mono text-zinc-500">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-0.5 bg-blue-600 inline-block" /> Active Path
