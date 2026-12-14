@@ -16,7 +16,7 @@ import { BudgetService } from '../../modules/policies/budget.service';
 import { estimateBudgetRecipients, estimateBudgetUnits } from '../../modules/policies/budget-estimate';
 import { LeakyBucketGovernor } from '../../modules/policies/leaky-bucket';
 import { PolicyEngine } from '../../modules/policies/policy-engine';
-import { validateProviderPrice } from '../../modules/policies/provider-pricing';
+import { InvalidPricingConfigError, validateProviderPrice } from '../../modules/policies/provider-pricing';
 import { providerCircuitBreaker } from '../../modules/providers/core/circuit-breaker';
 import { ProviderRegistry } from '../../modules/providers/core/provider-registry';
 import type { UnifiedRecipient } from '../../modules/providers/core/provider-types';
@@ -498,12 +498,13 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
     );
 
     if (!msg.isSandbox) {
-      if (process.env.NODE_ENV === 'production' && !providerConfig?.pricing) {
+      if (process.env.NODE_ENV === 'production' && providerConfig?.pricing == null) {
         throw new MissingPricingConfigError('Configure provider pricing before production sends');
       }
-      const rate = providerConfig?.pricing
-        ? validateProviderPrice(providerConfig.pricing)
-        : getProviderRate(adapter.id);
+      const rate =
+        providerConfig?.pricing !== undefined
+          ? validateProviderPrice(providerConfig.pricing)
+          : getProviderRate(adapter.id);
       const reservation = await BudgetService.reserve({
         key: JSON.stringify([
           data.publicId,
@@ -596,6 +597,7 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
     const errMsg = err instanceof Error ? err.message : String(err);
     if (
       err instanceof MissingPricingConfigError ||
+      err instanceof InvalidPricingConfigError ||
       err instanceof CryptographicShreddedError ||
       errMsg.includes('Invalid provider credential envelope')
     ) {
@@ -606,9 +608,11 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
           code:
             err instanceof MissingPricingConfigError
               ? 'MISSING_PRICING_CONFIG'
-              : err instanceof CryptographicShreddedError
-                ? 'CRYPTOGRAPHIC_SHREDDED'
-                : 'INVALID_CREDENTIALS',
+              : err instanceof InvalidPricingConfigError
+                ? 'INVALID_PRICING_CONFIG'
+                : err instanceof CryptographicShreddedError
+                  ? 'CRYPTOGRAPHIC_SHREDDED'
+                  : 'INVALID_CREDENTIALS',
           message: errMsg,
         },
         errorCategory: ErrorCategory.PERMANENT,

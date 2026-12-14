@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import dns from 'node:dns/promises';
 import http from 'node:http';
 import net from 'node:net';
 import { Channel, type ProviderProxyConfig } from '@convey/shared';
@@ -111,31 +112,51 @@ describe('Admin Service & Controller Proxy Integration', () => {
     expect(updatedProxy?.auth?.password).toBe('***');
   });
 
-  it('tests provider connection with proxy diagnostics probe', async () => {
-    const proxyConfig: ProviderProxyConfig = {
-      enabled: true,
-      type: 'http',
-      host: '127.0.0.1',
-      port: mockProxyPort,
-    };
-
-    const result = await adminService.testProviderConnection(
+  it('tests provider connection with proxy diagnostics probe and fails closed on http://127.0.0.1', async () => {
+    const blocked = await adminService.testProviderConnection(
       'resend',
       { apiKey: 're_test_key' },
-      { proxy: proxyConfig },
+      { proxy: { enabled: true, type: 'http', host: '127.0.0.1', port: mockProxyPort } },
       `http://127.0.0.1:${mockTargetPort}/probe`,
     );
+    expect(blocked.success).toBe(false);
+    expect(blocked.diagnostics?.success).toBe(false);
+    expect(blocked.diagnostics?.error).toContain('public');
 
-    expect(result.success).toBe(true);
-    expect(result.providerId).toBe('resend');
-    expect(result.diagnostics).toBeDefined();
-    expect(result.diagnostics?.proxyType).toBe('http');
-    expect(result.diagnostics?.proxyHost).toBe('127.0.0.1');
-    expect(result.diagnostics?.e2eLatencyMs).toBeGreaterThanOrEqual(0);
+    const dnsSpy = spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ status: 'ok' }), { status: 200 }),
+    );
+
+    try {
+      const proxyConfig: ProviderProxyConfig = {
+        enabled: true,
+        type: 'http',
+        host: 'proxy.public.example',
+        port: 8080,
+      };
+
+      const result = await adminService.testProviderConnection(
+        'resend',
+        { apiKey: 're_test_key' },
+        { proxy: proxyConfig },
+        'https://api.resend.com/emails',
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.providerId).toBe('resend');
+      expect(result.diagnostics).toBeDefined();
+      expect(result.diagnostics?.proxyType).toBe('http');
+      expect(result.diagnostics?.proxyHost).toBe('proxy.public.example');
+      expect(result.diagnostics?.e2eLatencyMs).toBeGreaterThanOrEqual(0);
+    } finally {
+      fetchSpy.mockRestore();
+      dnsSpy.mockRestore();
+    }
   });
 
-  it('performs standalone testProxyConnection probe', async () => {
-    const probe = await adminService.testProxyConnection(
+  it('performs standalone testProxyConnection probe on public HTTPS target and rejects loopback targets', async () => {
+    const blocked = await adminService.testProxyConnection(
       {
         enabled: true,
         type: 'http',
@@ -144,10 +165,32 @@ describe('Admin Service & Controller Proxy Integration', () => {
       },
       `http://127.0.0.1:${mockTargetPort}/probe`,
     );
+    expect(blocked.success).toBe(false);
+    expect(blocked.error).toContain('public');
 
-    expect(probe.success).toBe(true);
-    expect(probe.proxyType).toBe('http');
-    expect(probe.proxyHost).toBe('127.0.0.1');
-    expect(probe.proxyPort).toBe(mockProxyPort);
+    const dnsSpy = spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ status: 'ok' }), { status: 200 }),
+    );
+
+    try {
+      const probe = await adminService.testProxyConnection(
+        {
+          enabled: true,
+          type: 'http',
+          host: 'proxy.public.example',
+          port: 8080,
+        },
+        'https://api.resend.com/emails',
+      );
+
+      expect(probe.success).toBe(true);
+      expect(probe.proxyType).toBe('http');
+      expect(probe.proxyHost).toBe('proxy.public.example');
+      expect(probe.proxyPort).toBe(8080);
+    } finally {
+      fetchSpy.mockRestore();
+      dnsSpy.mockRestore();
+    }
   });
 });

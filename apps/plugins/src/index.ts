@@ -41,13 +41,26 @@ export interface CreatePluginsAppOptions {
   maxBodyBytes?: number;
 }
 
+export function parsePositiveIntEnv(raw: number | string | undefined, fallback: number): number {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return fallback;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+  }
+  return fallback;
+}
+
 /**
  * Builds the standalone Hono application for `@convey/plugins`.
  */
 export function createPluginsApp(options?: CreatePluginsAppOptions) {
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? 'development';
   const corsAllowedOrigins = options?.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS ?? '';
-  const maxBodyBytes = options?.maxBodyBytes ?? Number(process.env.MAX_BODY_BYTES || 1_048_576);
+  const maxBodyBytes = parsePositiveIntEnv(options?.maxBodyBytes ?? process.env.MAX_BODY_BYTES, 1_048_576);
   const corsOriginResolver = createPluginsCorsOriginResolver(corsAllowedOrigins, nodeEnv);
 
   return new Hono<PluginsEnv>({ strict: false })

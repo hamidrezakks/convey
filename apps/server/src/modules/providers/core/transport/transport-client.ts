@@ -228,6 +228,7 @@ export async function testProxyConnectivity(
     const response = await transportFetch(targetTestUrl, {
       method: 'GET',
       headers: { Accept: 'application/json', 'User-Agent': 'Convey-Proxy-Probe/1.0' },
+      redirect: 'manual',
       signal: AbortSignal.timeout(proxyConfig.timeoutMs || 8_000),
     });
 

@@ -361,5 +361,32 @@ describe('Opt-in API key cache & admin revocation', () => {
 
     const auditsAfterSecond = await db.select().from(auditLogs).where(eq(auditLogs.resourceId, targetId));
     expect(auditsAfterSecond).toHaveLength(1);
+
+    // Even if another replica deactivated a key in DB while this replica still has a warm cache entry,
+    // idempotent revocation still clears local cache for the keyHash
+    const warmId = `key_warm_${suffix}`;
+    const warmRaw = `sk_warm_${suffix}`;
+    await db.insert(apiKeys).values({
+      id: warmId,
+      tenantId,
+      team,
+      keyHash: hashString(warmRaw),
+      name: 'warm-inactive',
+      role: 'DEVELOPER',
+      scope: 'tenant',
+      active: true,
+    });
+    expect((await validateApiKey(warmRaw)).valid).toBe(true);
+    await db.update(apiKeys).set({ active: false }).where(eq(apiKeys.id, warmId));
+    // Still cached before idempotent revoke
+    expect((await validateApiKey(warmRaw)).valid).toBe(true);
+    const idempotentClearRes = await app.fetch(
+      new Request(`http://localhost/v1/admin/api-keys/${warmId}/revoke`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminRaw}` },
+      }),
+    );
+    expect(idempotentClearRes.status).toBe(200);
+    expect((await validateApiKey(warmRaw)).valid).toBe(false);
   });
 });

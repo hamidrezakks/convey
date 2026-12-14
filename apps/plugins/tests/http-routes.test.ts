@@ -259,4 +259,67 @@ describe('Plugins Hono HTTP Routes', () => {
       feedSpy.mockRestore();
     }
   });
+
+  it('falls back to safe defaults for empty, whitespace, NaN, or non-positive env values', async () => {
+    const prevRateLimit = process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN;
+    const prevMaxBodyBytes = process.env.MAX_BODY_BYTES;
+
+    try {
+      const { Hono } = await import('hono');
+      let count = 0;
+      const fakeRedis = {
+        incr: async () => ++count,
+        expire: async () => 1,
+      };
+
+      // Empty/whitespace/NaN UNSUBSCRIBE_RATE_LIMIT_PER_MIN must default to 60 (never disable rate limiting)
+      for (const badVal of ['', '   ', 'not-a-number', '-5']) {
+        count = 0;
+        process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN = badVal;
+        const testApp = new Hono();
+        testApp.use('/unsubscribe', createUnsubscribeRateLimiter({ redis: fakeRedis }));
+        testApp.get('/unsubscribe', (c) => c.json({ ok: true }));
+
+        for (let i = 0; i < 60; i++) {
+          const okRes = await testApp.fetch(new Request('http://localhost/unsubscribe'));
+          expect(okRes.status).toBe(200);
+        }
+        const limitedRes = await testApp.fetch(new Request('http://localhost/unsubscribe'));
+        expect(limitedRes.status).toBe(429);
+      }
+
+      // Explicit "0" still disables rate limiting
+      count = 0;
+      process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN = '0';
+      const disabledApp = new Hono();
+      disabledApp.use('/unsubscribe', createUnsubscribeRateLimiter({ redis: fakeRedis }));
+      disabledApp.get('/unsubscribe', (c) => c.json({ ok: true }));
+      const disabledRes = await disabledApp.fetch(new Request('http://localhost/unsubscribe'));
+      expect(disabledRes.status).toBe(200);
+      expect(count).toBe(0);
+
+      // Empty/whitespace/NaN/non-positive MAX_BODY_BYTES must fall back to 1_048_576
+      const oversized = JSON.stringify({ token: 'x'.repeat(1_048_600) });
+      for (const badMax of ['', '   ', 'abc', '0', '-10']) {
+        process.env.MAX_BODY_BYTES = badMax;
+        const appWithFallbackLimit = createPluginsApp();
+        const smallRes = await appWithFallbackLimit.fetch(new Request('http://localhost/health'));
+        expect(smallRes.status).toBe(200);
+
+        const largeRes = await appWithFallbackLimit.fetch(
+          new Request('http://localhost/api/v1/plugins/preferences/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: oversized,
+          }),
+        );
+        expect(largeRes.status).toBe(413);
+      }
+    } finally {
+      if (prevRateLimit === undefined) delete process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN;
+      else process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN = prevRateLimit;
+      if (prevMaxBodyBytes === undefined) delete process.env.MAX_BODY_BYTES;
+      else process.env.MAX_BODY_BYTES = prevMaxBodyBytes;
+    }
+  });
 });

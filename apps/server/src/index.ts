@@ -110,8 +110,11 @@ const corsOriginResolver = createCorsOriginResolver(env.CORS_ALLOWED_ORIGINS, en
 const defaultBodyLimit = createBodyLimitMiddleware(env.MAX_BODY_BYTES);
 const bulkBodyLimit = createBodyLimitMiddleware(env.MAX_BULK_BODY_BYTES);
 
+const isBulkMessagePath = (path: string) => path === '/v1/messages/bulk' || path === '/v1/messages/bulk/';
+
 function handleServerError(err: Error, c: Context<AppEnv>) {
   logger.error('HTTP', `Unhandled request error on ${c.req.method} ${c.req.path}: ${err.message}`, err);
+  const traceHeader = c.get('traceHeader') || TraceContext.formatHeader(TraceContext.extractOrCreate(c.req.header()));
   return c.json(
     {
       error: {
@@ -120,6 +123,7 @@ function handleServerError(err: Error, c: Context<AppEnv>) {
       },
     },
     500,
+    { traceparent: traceHeader },
   );
 }
 
@@ -251,6 +255,13 @@ export function createWorkerProbeApp(): Hono<AppEnv> {
 
 const app = mountObservabilityRoutes(
   new Hono<AppEnv>({ strict: false })
+    .use('*', async (c, next) => {
+      const traceCtx = TraceContext.extractOrCreate(c.req.header());
+      c.set('traceCtx', traceCtx);
+      c.set('traceHeader', TraceContext.formatHeader(traceCtx));
+      await next();
+    })
+    .use('*', httpMetrics.middleware)
     .use(
       '*',
       cors({
@@ -266,8 +277,7 @@ const app = mountObservabilityRoutes(
         ],
       }),
     )
-    .use('/v1/messages/bulk', bulkBodyLimit)
-    .use('*', async (c, next) => (c.req.path === '/v1/messages/bulk' ? next() : defaultBodyLimit(c, next)))
+    .use('*', async (c, next) => (isBulkMessagePath(c.req.path) ? bulkBodyLimit(c, next) : defaultBodyLimit(c, next)))
     .use(
       '/v1/webhooks/*',
       createIngressRateLimiter({
@@ -283,14 +293,7 @@ const app = mountObservabilityRoutes(
         limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
         getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
       }),
-    )
-    .use('*', httpMetrics.middleware)
-    .use('*', async (c, next) => {
-      const traceCtx = TraceContext.extractOrCreate(c.req.header());
-      c.set('traceCtx', traceCtx);
-      c.set('traceHeader', TraceContext.formatHeader(traceCtx));
-      await next();
-    }),
+    ),
 )
   .get('/v1/auth/session', async (c) => {
     const auth = await verifyApiAuth(c.req.header());

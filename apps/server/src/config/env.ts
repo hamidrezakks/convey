@@ -50,6 +50,11 @@ export function resolvePostgresConfig(rawEnv: Record<string, string | undefined>
   }
 }
 
+const emptyStringToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const numericEnv = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(emptyStringToUndefined, schema);
+
 const booleanEnv = (defaultValue: boolean) =>
   z
     .preprocess((v) => (v === undefined ? defaultValue : v), z.enum(['true', 'false']).or(z.boolean()))
@@ -70,14 +75,14 @@ export const envSchema = z.object({
   CORS_ALLOWED_ORIGINS: z.string().default(''),
   ENABLE_SWAGGER: booleanEnv(true),
   METRICS_AUTH_TOKEN: z.string().optional(),
-  MAX_BODY_BYTES: z.coerce.number().int().positive().default(1_048_576),
-  MAX_BULK_BODY_BYTES: z.coerce.number().int().positive().default(5_242_880),
-  INGRESS_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).default(600),
+  MAX_BODY_BYTES: numericEnv(z.coerce.number().int().positive().default(1_048_576)),
+  MAX_BULK_BODY_BYTES: numericEnv(z.coerce.number().int().positive().default(5_242_880)),
+  INGRESS_RATE_LIMIT_PER_MIN: numericEnv(z.coerce.number().int().min(0).default(600)),
   CONVEY_ALLOW_PRIVATE_PROXY: booleanEnv(false),
   CONVEY_ROLE: z.enum(['all', 'api', 'worker']).default('all'),
-  SHUTDOWN_READINESS_GRACE_MS: z.coerce.number().int().min(0).default(0),
-  SHUTDOWN_DRAIN_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
-  API_KEY_CACHE_TTL_MS: z.coerce.number().int().min(0).default(0),
+  SHUTDOWN_READINESS_GRACE_MS: numericEnv(z.coerce.number().int().min(0).default(0)),
+  SHUTDOWN_DRAIN_TIMEOUT_MS: numericEnv(z.coerce.number().int().min(100).default(10_000)),
+  API_KEY_CACHE_TTL_MS: numericEnv(z.coerce.number().int().min(0).default(0)),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -89,8 +94,9 @@ export function parseEnv(rawEnv: Record<string, string | undefined> = process.en
     ...rawEnv,
     POSTGRES_DB: postgresDb,
     DATABASE_URL: databaseUrl,
-    ENABLE_SWAGGER: rawEnv.ENABLE_SWAGGER ?? rawEnv.NODE_ENV !== 'production',
-    SHUTDOWN_READINESS_GRACE_MS: rawEnv.SHUTDOWN_READINESS_GRACE_MS ?? (rawEnv.NODE_ENV === 'production' ? 2000 : 0),
+    ENABLE_SWAGGER: emptyStringToUndefined(rawEnv.ENABLE_SWAGGER) ?? rawEnv.NODE_ENV !== 'production',
+    SHUTDOWN_READINESS_GRACE_MS:
+      emptyStringToUndefined(rawEnv.SHUTDOWN_READINESS_GRACE_MS) ?? (rawEnv.NODE_ENV === 'production' ? 2000 : 0),
   };
 
   const result = envSchema.safeParse(envToParse);

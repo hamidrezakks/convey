@@ -2,6 +2,7 @@ import { Channel, type MessageStatus, type SuppressionReason } from '@convey/sha
 import { Hono } from 'hono';
 import { env } from '../../config/env';
 import type { AppEnv } from '../../http/env';
+import { sanitizeServerErrorMessage } from '../../http/security';
 import { readOptionalJson } from '../../http/validation';
 import { AdminDocs, withOpenApi } from '../../openapi';
 import { requireAuth } from '../auth/auth.middleware';
@@ -82,7 +83,7 @@ export const adminController = new Hono<AppEnv>({ strict: false })
         return jsonResponse(details, 200);
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : 'Unknown error';
-        return jsonResponse({ error: errMsg }, 500);
+        return jsonResponse({ error: sanitizeServerErrorMessage(errMsg, env.NODE_ENV) }, 500, c.get('traceHeader'));
       }
     }),
   )

@@ -22,6 +22,7 @@ import { webhookIngestWorker } from '../src/queues/workers/webhook-ingest.worker
 const SERVER_ROOT = path.resolve(import.meta.dir, '..');
 const BOOTSTRAP_MODULE = path.resolve(import.meta.dir, '../src/bootstrap');
 const CORE_WORKERS_MODULE = path.resolve(import.meta.dir, '../src/queues/core-workers');
+const PROVIDER_QUEUES_MODULE = path.resolve(import.meta.dir, '../src/queues/provider-queues');
 const READINESS_MODULE = path.resolve(import.meta.dir, '../src/utils/readiness');
 
 async function runIsolatedBunScript<T>(script: string, extraEnv: Record<string, string> = {}): Promise<T> {
@@ -181,15 +182,20 @@ describe('Multi-replica role separation & worker autorun', () => {
     const script = `
       import { bootstrapService } from ${JSON.stringify(BOOTSTRAP_MODULE)};
       import { areCoreWorkersRunning } from ${JSON.stringify(CORE_WORKERS_MODULE)};
+      import { ensureProviderSendWorker, ensureProviderWebhookWorker } from ${JSON.stringify(PROVIDER_QUEUES_MODULE)};
       import { appReadiness } from ${JSON.stringify(READINESS_MODULE)};
       await bootstrapService('api');
       const status = appReadiness.getStatus();
+      const sendWorker = ensureProviderSendWorker('resend', { force: true });
+      const webhookWorker = ensureProviderWebhookWorker('resend', { force: true });
       console.log(JSON.stringify({
         ready: status.ready,
         db: status.db,
         redis: status.redis,
         partitions: status.partitions,
         workersRunning: areCoreWorkersRunning(),
+        sendWorkerCreated: Boolean(sendWorker),
+        webhookWorkerCreated: Boolean(webhookWorker),
       }));
       process.exit(0);
     `;
@@ -200,6 +206,8 @@ describe('Multi-replica role separation & worker autorun', () => {
       redis: string;
       partitions: string;
       workersRunning: boolean;
+      sendWorkerCreated: boolean;
+      webhookWorkerCreated: boolean;
     }>(script, { CONVEY_ROLE: 'api' });
 
     expect(summary.ready).toBe(true);
@@ -207,5 +215,7 @@ describe('Multi-replica role separation & worker autorun', () => {
     expect(summary.redis).toBe('connected');
     expect(summary.partitions).toBe('pending');
     expect(summary.workersRunning).toBe(false);
+    expect(summary.sendWorkerCreated).toBe(false);
+    expect(summary.webhookWorkerCreated).toBe(false);
   });
 });

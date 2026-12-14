@@ -63,6 +63,17 @@ function extractClientIp(c: Context): string {
 }
 
 /**
+ * Parses an integer rate limit from env, falling back to defaultLimit on empty, non-numeric, or negative values.
+ */
+export function parseUnsubscribeRateLimit(raw: string | undefined, defaultLimit = 60): number {
+  if (raw === undefined) return defaultLimit;
+  const trimmed = raw.trim();
+  if (!trimmed) return defaultLimit;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : defaultLimit;
+}
+
+/**
  * Enforces per-IP fixed-window rate limiting for unsubscribe endpoints, failing open when Redis is unavailable.
  */
 export function createUnsubscribeRateLimiter(options?: {
@@ -71,10 +82,9 @@ export function createUnsubscribeRateLimiter(options?: {
   getLimit?: () => number;
 }) {
   return createMiddleware(async (c, next) => {
-    const envLimit = Number(process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN ?? 60);
-    const limit = options?.getLimit
-      ? options.getLimit()
-      : (options?.limitPerMinute ?? (Number.isFinite(envLimit) ? envLimit : 60));
+    const envLimit = parseUnsubscribeRateLimit(process.env.UNSUBSCRIBE_RATE_LIMIT_PER_MIN, 60);
+    const rawLimit = options?.getLimit ? options.getLimit() : options?.limitPerMinute;
+    const limit = rawLimit !== undefined && Number.isFinite(rawLimit) ? rawLimit : envLimit;
 
     if (limit <= 0) {
       await next();

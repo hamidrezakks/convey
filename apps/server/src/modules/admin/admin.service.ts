@@ -1733,8 +1733,13 @@ export class AdminService {
       .returning();
 
     if (!updated) {
-      const [existing] = await db.select({ id: apiKeys.id }).from(apiKeys).where(scopeCondition);
+      const [existing] = await db
+        .select({ id: apiKeys.id, keyHash: apiKeys.keyHash })
+        .from(apiKeys)
+        .where(scopeCondition);
       if (!existing) return null;
+      clearApiKeyCache({ keyHash: existing.keyHash, apiKeyId: existing.id });
+      await publishAuthInvalidation({ keyHash: existing.keyHash, apiKeyId: existing.id });
       return { success: true, apiKeyId: existing.id };
     }
 

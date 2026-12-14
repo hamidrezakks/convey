@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import dns from 'node:dns/promises';
 import http from 'node:http';
 import net from 'node:net';
 import {
@@ -249,6 +250,50 @@ describe('Transport Layer Proxy Subsystem', () => {
       expect(json.headers['x-forwarded-by-http-proxy']).toBe('convey-http-proxy');
     });
 
+    it('does not bypass explicit ProviderProxyConfig when ambient NO_PROXY matches target host', async () => {
+      const prevNoProxy = process.env.NO_PROXY;
+      const prevLowerNoProxy = process.env.no_proxy;
+      process.env.NO_PROXY = '127.0.0.1,localhost';
+      process.env.no_proxy = '127.0.0.1';
+
+      try {
+        const proxyConfig: ProviderProxyConfig = {
+          enabled: true,
+          type: 'http',
+          host: '127.0.0.1',
+          port: httpProxyPort,
+          auth: { username: 'proxy_user', password: 'proxy_password' },
+          headers: { 'X-Proxy-Header': 'explicit-proxy-header' },
+        };
+
+        const transportFetch = createTransportFetch(proxyConfig);
+        const res = await transportFetch(`http://127.0.0.1:${targetHttpPort}/no-proxy-regression`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ check: 'explicit-proxy-wins' }),
+        });
+
+        expect(res.status).toBe(200);
+        const json = (await res.json()) as {
+          status: string;
+          body: Record<string, unknown>;
+          headers: Record<string, string>;
+        };
+        expect(json.status).toBe('ok');
+        expect(json.body.check).toBe('explicit-proxy-wins');
+        expect(json.headers['x-forwarded-by-http-proxy']).toBe('convey-http-proxy');
+        expect(json.headers['x-proxy-header']).toBe('explicit-proxy-header');
+        expect(json.headers['proxy-authorization']).toBe(
+          `Basic ${Buffer.from('proxy_user:proxy_password').toString('base64')}`,
+        );
+      } finally {
+        if (prevNoProxy === undefined) delete process.env.NO_PROXY;
+        else process.env.NO_PROXY = prevNoProxy;
+        if (prevLowerNoProxy === undefined) delete process.env.no_proxy;
+        else process.env.no_proxy = prevLowerNoProxy;
+      }
+    });
+
     it('establishes HTTP CONNECT tunnel socket successfully', async () => {
       const tunnel = await createHttpConnectTunnel({
         proxyHost: '127.0.0.1',
@@ -371,20 +416,40 @@ describe('Transport Layer Proxy Subsystem', () => {
       expect((result.data as Record<string, unknown>).status).toBe('ok');
     });
 
-    it('runs testProxyConnectivity probe and returns latency and diagnostic metrics', async () => {
-      const proxyConfig: ProviderProxyConfig = {
-        enabled: true,
-        type: 'http',
-        host: '127.0.0.1',
-        port: httpProxyPort,
-      };
+    it('fails closed on http://127.0.0.1 diagnostic target and succeeds on public HTTPS diagnostic probe', async () => {
+      const loopbackBlocked = await testProxyConnectivity(
+        { enabled: true, type: 'http', host: '127.0.0.1', port: httpProxyPort },
+        `http://127.0.0.1:${targetHttpPort}/probe`,
+      );
+      expect(loopbackBlocked.success).toBe(false);
+      expect(loopbackBlocked.error).toContain('HTTPS');
+      expect(loopbackBlocked.error).toContain('public');
 
-      const diag = await testProxyConnectivity(proxyConfig, `http://127.0.0.1:${targetHttpPort}/probe`);
-      expect(diag.success).toBe(true);
-      expect(diag.proxyType).toBe('http');
-      expect(diag.proxyHost).toBe('127.0.0.1');
-      expect(diag.statusCode).toBe(200);
-      expect(diag.e2eLatencyMs).toBeGreaterThanOrEqual(0);
+      const dnsSpy = spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never);
+      const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation((async (_input, init) => {
+        expect(init?.redirect).toBe('manual');
+        expect((init as { proxy?: string } | undefined)?.proxy).toBe('http://proxy.public.example:8080');
+        return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+      }) as typeof globalThis.fetch);
+
+      try {
+        const proxyConfig: ProviderProxyConfig = {
+          enabled: true,
+          type: 'http',
+          host: 'proxy.public.example',
+          port: 8080,
+        };
+
+        const diag = await testProxyConnectivity(proxyConfig, 'https://api.resend.com/emails');
+        expect(diag.success).toBe(true);
+        expect(diag.proxyType).toBe('http');
+        expect(diag.proxyHost).toBe('proxy.public.example');
+        expect(diag.statusCode).toBe(200);
+        expect(diag.e2eLatencyMs).toBeGreaterThanOrEqual(0);
+      } finally {
+        fetchSpy.mockRestore();
+        dnsSpy.mockRestore();
+      }
     });
   });
 

@@ -1,5 +1,12 @@
 import { isSupportedCurrency } from '@convey/shared';
 
+export class InvalidPricingConfigError extends Error {
+  constructor(message = 'Provider price requires a finite nonnegative cost and supported currency') {
+    super(message);
+    this.name = 'InvalidPricingConfigError';
+  }
+}
+
 export function validateProviderPrice(value: unknown): { cost: number; currency: string } {
   const price = value as { cost?: unknown; currency?: unknown } | undefined;
   if (
@@ -11,7 +18,7 @@ export function validateProviderPrice(value: unknown): { cost: number; currency:
     typeof price.currency !== 'string' ||
     !isSupportedCurrency(price.currency.toUpperCase())
   ) {
-    throw new Error('Provider price requires a finite nonnegative cost and supported currency');
+    throw new InvalidPricingConfigError('Provider price requires a finite nonnegative cost and supported currency');
   }
   return { cost: price.cost, currency: price.currency.toUpperCase() };
 }

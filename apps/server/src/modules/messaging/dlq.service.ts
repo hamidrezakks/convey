@@ -4,10 +4,22 @@ import { messageAttempts, messages, outbox } from '../../db/schema';
 import { getUtcMonthBoundary } from '../../utils/date';
 import { generateMessageId, parseMessageIdTimestamp } from '../../utils/id';
 import { CryptographicShreddedError, payloadEncryptionManager, recipientKeyId } from '../../utils/payload-encryption';
-import { decryptMessageEnvelope, redactRecipients, stripChannelContent } from '../../utils/pii-redaction';
+import {
+  decryptMessageEnvelope,
+  redactRecipients,
+  stripCascadeContent,
+  stripChannelContent,
+} from '../../utils/pii-redaction';
 import type { TenantScope } from '../auth/tenant-scope';
 import { resolveRecipientId } from './messaging.service';
-import { type ChannelRequest, MessageState, OutboxState, OutboxType, type Recipients } from './messaging.types';
+import {
+  type CascadeConfig,
+  type ChannelRequest,
+  MessageState,
+  OutboxState,
+  OutboxType,
+  type Recipients,
+} from './messaging.types';
 
 export interface DlqFilterParams {
   isSandbox?: boolean;
@@ -277,14 +289,25 @@ export const DlqService = {
       const baseMetadata = (msg.metadata as Record<string, unknown>) || {};
       const identity = resolveRecipientId(mergedRecipients, msg.userId ?? undefined) || publicId;
       const recipientId = recipientKeyId(msg.team, identity);
-      const mergedMetadata = {
+      const rawMutatedMetadata = params.mutations?.metadata;
+      const mutatedCascade = rawMutatedMetadata?.cascade as CascadeConfig | undefined;
+      const safeMutatedMetadata: Record<string, unknown> = {};
+      if (rawMutatedMetadata) {
+        for (const [k, v] of Object.entries(rawMutatedMetadata)) {
+          if (k === 'cascade' || k.startsWith('_') || k === '__proto__') continue;
+          safeMutatedMetadata[k] = v;
+        }
+      }
+      const strippedMutatedCascade = mutatedCascade !== undefined ? stripCascadeContent(mutatedCascade) : undefined;
+      const mergedMetadata: Record<string, unknown> = {
         ...baseMetadata,
-        ...(params.mutations?.metadata || {}),
+        ...safeMutatedMetadata,
+        ...(strippedMutatedCascade ? { cascade: strippedMutatedCascade } : {}),
         _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
           {
             recipients: mergedRecipients,
             channels: mergedChannels,
-            cascade: envelope.cascade,
+            cascade: mutatedCascade ?? envelope.cascade,
             fallback: envelope.fallback,
           },
           recipientId,

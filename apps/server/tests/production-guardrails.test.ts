@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import dns from 'node:dns/promises';
 import { eq } from 'drizzle-orm';
 import { app } from '../src';
 import { env } from '../src/config/env';
@@ -67,6 +68,58 @@ describe('Production guardrails on dev/diagnostic surfaces', () => {
     );
     expect(privateTargetWithPrivateProxy.success).toBe(false);
     expect(privateTargetWithPrivateProxy.error).toContain('public');
+  });
+
+  test('testProxyConnectivity rejects DNS-resolved private IPs, uses redirect: manual, and honors CONVEY_ALLOW_PRIVATE_PROXY for proxy host only', async () => {
+    const dnsSpy = spyOn(dns, 'lookup');
+    const fetchSpy = spyOn(globalThis, 'fetch');
+
+    try {
+      // 1. Proxy hostname resolving via DNS to private IP must fail closed
+      dnsSpy.mockImplementation(async () => [{ address: '10.0.0.5', family: 4 }] as never);
+      const privateProxyDns = await testProxyConnectivity(
+        { enabled: true, type: 'http', host: 'proxy.rebind.example', port: 8080 },
+        'https://api.resend.com/emails',
+      );
+      expect(privateProxyDns.success).toBe(false);
+      expect(privateProxyDns.error).toContain('public');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 2. Target hostname resolving via DNS to link-local metadata IP must fail closed even when CONVEY_ALLOW_PRIVATE_PROXY=true
+      (env as { CONVEY_ALLOW_PRIVATE_PROXY: boolean }).CONVEY_ALLOW_PRIVATE_PROXY = true;
+      dnsSpy.mockImplementation(async (hostname: string) => {
+        if (hostname === '127.0.0.1') return [{ address: '127.0.0.1', family: 4 }] as never;
+        return [{ address: '169.254.169.254', family: 4 }] as never;
+      });
+      const privateTargetDns = await testProxyConnectivity(
+        { enabled: true, type: 'http', host: '127.0.0.1', port: 8080 },
+        'https://metadata.rebind.example/latest',
+      );
+      expect(privateTargetDns.success).toBe(false);
+      expect(privateTargetDns.error).toContain('public');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 3. CONVEY_ALLOW_PRIVATE_PROXY=true permits private proxy host when target is public HTTPS, and passes redirect: manual
+      dnsSpy.mockImplementation(async (hostname: string) => {
+        if (hostname === '127.0.0.1') return [{ address: '127.0.0.1', family: 4 }] as never;
+        return [{ address: '93.184.216.34', family: 4 }] as never;
+      });
+      fetchSpy.mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { Location: 'http://127.0.0.1:8080/internal' } }),
+      );
+      const redirectStopped = await testProxyConnectivity(
+        { enabled: true, type: 'http', host: '127.0.0.1', port: 8080 },
+        'https://api.resend.com/emails',
+      );
+      expect(redirectStopped.success).toBe(true);
+      expect(redirectStopped.resolvedIp).toBe('127.0.0.1');
+      expect(redirectStopped.statusCode).toBe(302);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0]?.[1]?.redirect).toBe('manual');
+    } finally {
+      fetchSpy.mockRestore();
+      dnsSpy.mockRestore();
+    }
   });
 
   test('POST /v1/admin/providers/seed-all rejects unauthenticated (401) and ORG_ADMIN (403) in production', async () => {

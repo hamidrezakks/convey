@@ -1,5 +1,6 @@
 import { type Job, Queue, Worker } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
+import { env } from '../config/env';
 import { db } from '../db';
 import { messageAttempts, messageEvents } from '../db/schema';
 import { Channel } from '../modules/messaging/messaging.types';
@@ -39,6 +40,7 @@ export function getProviderSendQueue(providerId: string): Queue {
 }
 
 export function ensureProviderSendWorker(providerId: string, options?: { force?: boolean }): Worker | undefined {
+  if (env.CONVEY_ROLE === 'api') return undefined;
   let worker = sendWorkerMap.get(providerId);
   if (worker) return worker;
 
@@ -179,6 +181,7 @@ export async function processNormalizedWebhookEvent(
 }
 
 export function ensureProviderWebhookWorker(providerId: string, options?: { force?: boolean }): Worker | undefined {
+  if (env.CONVEY_ROLE === 'api') return undefined;
   let worker = webhookWorkerMap.get(providerId);
   if (worker) return worker;
 

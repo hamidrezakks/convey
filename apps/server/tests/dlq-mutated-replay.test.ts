@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 import { db, queryClient } from '../src/db';
 import { messages } from '../src/db/schema';
 import { app } from '../src/index';
-import { Channel, MessagePriority } from '../src/modules/messaging/messaging.types';
+import { DlqService } from '../src/modules/messaging/dlq.service';
+import { computePartitionWindow, MessagingService } from '../src/modules/messaging/messaging.service';
+import { CascadeCondition, Channel, MessagePriority, MessageState } from '../src/modules/messaging/messaging.types';
 import { type EncryptedPayload, payloadEncryptionManager } from '../src/utils/payload-encryption';
+import { decryptMessageEnvelope } from '../src/utils/pii-redaction';
 import { createFreshTestDb } from './helpers/fresh-db-runner';
 
 describe('DLQ Mutated Replay & Sandbox Station API', () => {
@@ -92,5 +95,87 @@ describe('DLQ Mutated Replay & Sandbox Station API', () => {
     expect(decrypted.recipients.email).toBe('corrected.email@valid.com');
 
     await freshDb.cleanup();
+  });
+
+  it('strips mutated cascade content from plaintext metadata, protects _ keys, and encrypts mutated cascade in envelope', async () => {
+    const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const accepted = await MessagingService.acceptMessage({
+      idempotencyKey: `dlq-cascade-mutate-${suffix}`,
+      userId: `usr_dlq_cascade_${suffix}`,
+      team: `dlq_cascade_team_${suffix}`,
+      category: 'transactional',
+      country: 'US',
+      priority: MessagePriority.NORMAL,
+      recipients: { email: 'orig.secret@example.com' },
+      channels: [{ channel: Channel.EMAIL, content: { subject: 'Original Subject', text: 'Original Secret' } }],
+      cascade: {
+        enabled: true,
+        steps: [
+          {
+            channel: Channel.EMAIL,
+            content: { subject: 'Initial Step Subject', text: 'Initial Step Secret' },
+            condition: CascadeCondition.ALWAYS,
+          },
+        ],
+      },
+    });
+    const publicId = (accepted.body as { messageId: string }).messageId;
+    const { startDate, endDate } = computePartitionWindow(publicId);
+
+    await db
+      .update(messages)
+      .set({ state: MessageState.FAILED, completedAt: new Date() })
+      .where(
+        and(eq(messages.publicId, publicId), gte(messages.createdAt, startDate), lte(messages.createdAt, endDate)),
+      );
+
+    const replayResult = await DlqService.replayMutatedMessages({
+      messageIds: [publicId],
+      mutations: {
+        metadata: {
+          customTag: 'replayed-tag',
+          _budgetExecutionId: 'spoofed-budget-id',
+          _injectedInternal: 'should-be-ignored',
+          cascade: {
+            enabled: true,
+            steps: [
+              {
+                channel: Channel.SMS,
+                delayMs: 500,
+                condition: CascadeCondition.ALWAYS,
+                content: { text: 'Mutated Cascade Secret OTP 778899' },
+              },
+            ],
+          },
+        },
+      },
+      dryRun: false,
+    });
+
+    expect(replayResult.replayedCount).toBe(1);
+
+    const [updated] = await db
+      .select()
+      .from(messages)
+      .where(
+        and(eq(messages.publicId, publicId), gte(messages.createdAt, startDate), lte(messages.createdAt, endDate)),
+      );
+    const meta = updated.metadata as Record<string, unknown>;
+    expect(meta.customTag).toBe('replayed-tag');
+    expect(meta._injectedInternal).toBeUndefined();
+    expect(meta._budgetExecutionId).toBeDefined();
+    expect(meta._budgetExecutionId).not.toBe('spoofed-budget-id');
+
+    const plaintextCascade = meta.cascade as { enabled?: boolean; steps?: Array<Record<string, unknown>> };
+    expect(plaintextCascade?.enabled).toBe(true);
+    expect(plaintextCascade?.steps?.[0]?.channel).toBe(Channel.SMS);
+    expect(plaintextCascade?.steps?.[0]?.content).toBeUndefined();
+    expect(JSON.stringify(plaintextCascade)).not.toContain('Mutated Cascade Secret OTP 778899');
+
+    const decrypted = await decryptMessageEnvelope(updated);
+    expect(decrypted.cascade?.steps[0]?.channel).toBe(Channel.SMS);
+    expect((decrypted.cascade?.steps[0]?.content as Record<string, unknown>)?.text).toBe(
+      'Mutated Cascade Secret OTP 778899',
+    );
   });
 });

@@ -1,6 +1,9 @@
 import { describe, expect, spyOn, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { env, parseEnv } from '../src/config/env';
+import { db } from '../src/db';
+import { apiKeys, teamOwners, tenants } from '../src/db/schema';
 import {
   createBodyLimitMiddleware,
   createCorsOriginResolver,
@@ -9,8 +12,10 @@ import {
   sanitizeServerErrorMessage,
   verifyMetricsAuth,
 } from '../src/http/security';
-import { app } from '../src/index';
+import { app, createWorkerProbeApp, httpRequestsTotal } from '../src/index';
+import { adminService } from '../src/modules/admin/admin.service';
 import { redisClient } from '../src/queues/connection';
+import { hashString } from '../src/utils/crypto';
 
 describe('HTTP security hardening helpers & env defaults', () => {
   test('parseEnv defaults ENABLE_SWAGGER=false and CORS_ALLOWED_ORIGINS="" in production', () => {
@@ -181,6 +186,197 @@ describe('HTTP security hardening helpers & env defaults', () => {
     } finally {
       env.METRICS_AUTH_TOKEN = prevToken;
       env.ENABLE_SWAGGER = prevSwagger;
+    }
+  });
+
+  test('parseEnv preprocesses empty and whitespace numeric env vars to defaults', () => {
+    const prodDefaults = parseEnv({
+      NODE_ENV: 'production',
+      PAYLOAD_ENCRYPTION_KEY: 'a_very_secure_32_char_prod_key_!!',
+      INGRESS_RATE_LIMIT_PER_MIN: '',
+      MAX_BODY_BYTES: '   ',
+      MAX_BULK_BODY_BYTES: '',
+      SHUTDOWN_READINESS_GRACE_MS: '  ',
+      SHUTDOWN_DRAIN_TIMEOUT_MS: '',
+      API_KEY_CACHE_TTL_MS: '   ',
+      ENABLE_SWAGGER: '',
+    });
+    expect(prodDefaults.INGRESS_RATE_LIMIT_PER_MIN).toBe(600);
+    expect(prodDefaults.MAX_BODY_BYTES).toBe(1_048_576);
+    expect(prodDefaults.MAX_BULK_BODY_BYTES).toBe(5_242_880);
+    expect(prodDefaults.SHUTDOWN_READINESS_GRACE_MS).toBe(2000);
+    expect(prodDefaults.SHUTDOWN_DRAIN_TIMEOUT_MS).toBe(10_000);
+    expect(prodDefaults.API_KEY_CACHE_TTL_MS).toBe(0);
+    expect(prodDefaults.ENABLE_SWAGGER).toBe(false);
+
+    const explicitZeros = parseEnv({
+      NODE_ENV: 'production',
+      PAYLOAD_ENCRYPTION_KEY: 'a_very_secure_32_char_prod_key_!!',
+      INGRESS_RATE_LIMIT_PER_MIN: '0',
+      SHUTDOWN_READINESS_GRACE_MS: '0',
+      API_KEY_CACHE_TTL_MS: '0',
+    });
+    expect(explicitZeros.INGRESS_RATE_LIMIT_PER_MIN).toBe(0);
+    expect(explicitZeros.SHUTDOWN_READINESS_GRACE_MS).toBe(0);
+    expect(explicitZeros.API_KEY_CACHE_TTL_MS).toBe(0);
+  });
+
+  test('app.onError and admin GET /messages/:id include traceparent and sanitize 500 responses in production', async () => {
+    const tenantId = crypto.randomUUID();
+    const suffix = tenantId.slice(0, 8);
+    const team = `http_sec_team_${suffix}`;
+    const keyId = `http_sec_key_${suffix}`;
+    const rawKey = `convey_live_httpsec_${tenantId}`;
+
+    await db
+      .insert(tenants)
+      .values({ id: tenantId, name: 'HTTP Sec Tenant', slug: `http_sec_${suffix}`, status: 'active' });
+    await db.insert(teamOwners).values({ team, tenantId });
+    await db.insert(apiKeys).values({
+      id: keyId,
+      tenantId,
+      team,
+      keyHash: hashString(rawKey),
+      name: 'HTTP Sec Admin Key',
+      role: 'ORG_ADMIN',
+      scope: 'platform',
+      active: true,
+    });
+
+    const prevNodeEnv = env.NODE_ENV;
+    const overviewSpy = spyOn(adminService, 'getOverview').mockRejectedValue(
+      new Error('SELECT * FROM internal_secrets failed'),
+    );
+    const detailsSpy = spyOn(adminService, 'getMessageDetails').mockRejectedValue(
+      new Error('postgres://user:secret@host/db connection failed'),
+    );
+
+    try {
+      (env as { NODE_ENV: string }).NODE_ENV = 'production';
+      const incomingTrace = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+
+      // 1. Propagates incoming traceparent on app.onError 500
+      const resWithTrace = await app.fetch(
+        new Request('http://localhost/v1/admin/overview', {
+          headers: { Authorization: `Bearer ${rawKey}`, traceparent: incomingTrace },
+        }),
+      );
+      expect(resWithTrace.status).toBe(500);
+      expect(resWithTrace.headers.get('traceparent')).toBe(incomingTrace);
+      const bodyWithTrace = (await resWithTrace.json()) as { error: { code: string; message: string } };
+      expect(bodyWithTrace.error.code).toBe('SERVER_ERROR');
+      expect(bodyWithTrace.error.message).toBe('Internal server error');
+
+      // 2. Generates W3C traceparent on app.onError 500 when missing from request
+      const resNoTrace = await app.fetch(
+        new Request('http://localhost/v1/admin/overview', {
+          headers: { Authorization: `Bearer ${rawKey}` },
+        }),
+      );
+      expect(resNoTrace.status).toBe(500);
+      expect(resNoTrace.headers.get('traceparent')).toMatch(/^00-[a-f0-9]{32}-[a-f0-9]{16}-01$/);
+
+      // 3. Worker probe app fallback-extracts traceparent inside handleServerError
+      const probeApp = createWorkerProbeApp().get('/boom', () => {
+        throw new Error('sensitive worker stack');
+      });
+      const probeErrRes = await probeApp.fetch(
+        new Request('http://localhost/boom', { headers: { traceparent: incomingTrace } }),
+      );
+      expect(probeErrRes.status).toBe(500);
+      expect(probeErrRes.headers.get('traceparent')).toBe(incomingTrace);
+      const probeErrBody = (await probeErrRes.json()) as { error: { message: string } };
+      expect(probeErrBody.error.message).toBe('Internal server error');
+
+      // 4. GET /v1/admin/messages/:id sanitizes 500 errors and preserves traceparent
+      const detailsErrRes = await app.fetch(
+        new Request('http://localhost/v1/admin/messages/msg_01JAX71R1234567890ABCDEFGH', {
+          headers: { Authorization: `Bearer ${rawKey}`, traceparent: incomingTrace },
+        }),
+      );
+      expect(detailsErrRes.status).toBe(500);
+      expect(detailsErrRes.headers.get('traceparent')).toBe(incomingTrace);
+      const detailsErrBody = (await detailsErrRes.json()) as { error: string };
+      expect(detailsErrBody.error).toBe('Internal server error');
+    } finally {
+      (env as { NODE_ENV: string }).NODE_ENV = prevNodeEnv;
+      overviewSpy.mockRestore();
+      detailsSpy.mockRestore();
+      await db.delete(apiKeys).where(eq(apiKeys.id, keyId));
+      await db.delete(teamOwners).where(eq(teamOwners.team, team));
+      await db.delete(tenants).where(eq(tenants.id, tenantId));
+    }
+  });
+
+  test('/v1/messages/bulk/ enforces 5 MiB bulkBodyLimit while /v1/messages/ rejects >1 MiB and records httpMetrics 413', async () => {
+    const tenantId = crypto.randomUUID();
+    const suffix = tenantId.slice(0, 8);
+    const team = `bulk_limit_team_${suffix}`;
+    const keyId = `bulk_limit_key_${suffix}`;
+    const rawKey = `convey_live_bulklimit_${tenantId}`;
+
+    await db
+      .insert(tenants)
+      .values({ id: tenantId, name: 'Bulk Limit Tenant', slug: `bulk_${suffix}`, status: 'active' });
+    await db.insert(teamOwners).values({ team, tenantId });
+    await db.insert(apiKeys).values({
+      id: keyId,
+      tenantId,
+      team,
+      keyHash: hashString(rawKey),
+      name: 'Bulk Limit Dev Key',
+      role: 'DEVELOPER',
+      scope: 'tenant',
+      active: true,
+    });
+
+    try {
+      const over1MiBPayload = JSON.stringify({ messages: [{ padding: 'x'.repeat(1_200_000) }] });
+      const bulkUnder5MiB = await app.fetch(
+        new Request('http://localhost/v1/messages/bulk/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${rawKey}`,
+          },
+          body: over1MiBPayload,
+        }),
+      );
+      // Should pass bulkBodyLimit (5 MiB) and reach validation (400), never 413
+      expect(bulkUnder5MiB.status).toBe(400);
+
+      const over5MiBPayload = JSON.stringify({ messages: [{ padding: 'x'.repeat(5_300_000) }] });
+      const bulkOver5MiB = await app.fetch(
+        new Request('http://localhost/v1/messages/bulk/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${rawKey}`,
+          },
+          body: over5MiBPayload,
+        }),
+      );
+      expect(bulkOver5MiB.status).toBe(413);
+
+      const singleOver1MiB = await app.fetch(
+        new Request('http://localhost/v1/messages/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${rawKey}`,
+          },
+          body: over1MiBPayload,
+        }),
+      );
+      expect(singleOver1MiB.status).toBe(413);
+
+      const metricData = await httpRequestsTotal.get();
+      const count413 = metricData.values.filter((v) => v.labels.status === '413').reduce((sum, v) => sum + v.value, 0);
+      expect(count413).toBeGreaterThanOrEqual(2);
+    } finally {
+      await db.delete(apiKeys).where(eq(apiKeys.id, keyId));
+      await db.delete(teamOwners).where(eq(teamOwners.team, team));
+      await db.delete(tenants).where(eq(tenants.id, tenantId));
     }
   });
 });
