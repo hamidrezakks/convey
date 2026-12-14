@@ -1712,7 +1712,7 @@ export class AdminService {
   }
 
   /**
-   * Revokes an API key in PostgreSQL, clears local auth cache, broadcasts PubSub invalidation, and records an audit log.
+   * Revokes an API key within the actor's tenant/team boundary, clears local auth cache, broadcasts PubSub invalidation, and records an audit log.
    */
   public async revokeApiKey(
     apiKeyId: string,
@@ -1720,31 +1720,50 @@ export class AdminService {
   ): Promise<{ success: true; apiKeyId: string } | null> {
     if (!apiKeyId) return null;
 
+    const scopeCondition = and(
+      eq(apiKeys.id, apiKeyId),
+      eq(apiKeys.tenantId, actor.tenantId),
+      eq(apiKeys.team, actor.team),
+    );
+
     const [updated] = await db
       .update(apiKeys)
       .set({ active: false, updatedAt: new Date() })
-      .where(eq(apiKeys.id, apiKeyId))
+      .where(and(scopeCondition, eq(apiKeys.active, true)))
       .returning();
 
-    if (!updated) return null;
+    if (!updated) {
+      const [existing] = await db.select({ id: apiKeys.id }).from(apiKeys).where(scopeCondition);
+      if (!existing) return null;
+      return { success: true, apiKeyId: existing.id };
+    }
 
     clearApiKeyCache({ keyHash: updated.keyHash, apiKeyId: updated.id });
     await publishAuthInvalidation({ keyHash: updated.keyHash, apiKeyId: updated.id });
 
-    await AuditLogService.record({
-      tenantId: actor.tenantId,
-      team: actor.team,
-      actorId: actor.actorId,
-      actorRole: actor.actorRole,
-      action: 'API_KEY_REVOKE',
-      resourceType: 'api_key',
-      resourceId: updated.id,
-      details: {
-        revokedTenantId: updated.tenantId,
-        revokedTeam: updated.team,
-        keyName: updated.name,
-      },
-    }).catch(() => {});
+    try {
+      await AuditLogService.record({
+        tenantId: actor.tenantId,
+        team: actor.team,
+        actorId: actor.actorId,
+        actorRole: actor.actorRole,
+        action: 'API_KEY_REVOKE',
+        resourceType: 'api_key',
+        resourceId: updated.id,
+        details: {
+          revokedTenantId: updated.tenantId,
+          revokedTeam: updated.team,
+          keyName: updated.name,
+        },
+      });
+    } catch (err) {
+      logger.error('AdminService', `Failed to record API_KEY_REVOKE audit log for '${updated.id}'`, {
+        apiKeyId: updated.id,
+        tenantId: actor.tenantId,
+        team: actor.team,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     return { success: true, apiKeyId: updated.id };
   }

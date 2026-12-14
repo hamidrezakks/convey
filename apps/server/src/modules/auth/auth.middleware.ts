@@ -19,9 +19,12 @@ export interface AuthInvalidationPayload {
   tenantId?: string;
 }
 
+type InternalApiKeyLookupResult = ApiKeyValidationResult & { expiresAt?: Date | null };
+
 interface CachedApiKeyEntry {
   keyHash: string;
   result: ApiKeyValidationResult;
+  expiresAtMs?: number;
 }
 
 const apiKeyCache = new BoundedLruCache<string, CachedApiKeyEntry>({ maxCapacity: 5000 });
@@ -61,26 +64,37 @@ export function clearApiKeyCache(filter?: AuthInvalidationPayload): void {
  * Negative/invalid results are never cached.
  */
 export function createCachedKeyValidator(
-  lookup: (apiKeyRaw: string) => Promise<ApiKeyValidationResult>,
+  lookup: (apiKeyRaw: string) => Promise<InternalApiKeyLookupResult>,
   getTtlMs: () => number = () => env.API_KEY_CACHE_TTL_MS,
 ): (apiKeyRaw: string) => Promise<ApiKeyValidationResult> {
   return async (apiKeyRaw: string): Promise<ApiKeyValidationResult> => {
     const ttlMs = getTtlMs();
     if (!apiKeyRaw || !Number.isFinite(ttlMs) || ttlMs <= 0) {
-      return lookup(apiKeyRaw);
+      const raw = await lookup(apiKeyRaw);
+      const { expiresAt: _expiresAt, ...publicResult } = raw;
+      return publicResult;
     }
 
     const keyHash = hashString(apiKeyRaw);
     const cached = apiKeyCache.get(keyHash);
     if (cached) {
-      return { ...cached.result };
+      if (cached.expiresAtMs !== undefined && Date.now() >= cached.expiresAtMs) {
+        apiKeyCache.delete(keyHash);
+      } else {
+        return { ...cached.result };
+      }
     }
 
-    const result = await lookup(apiKeyRaw);
-    if (result.valid) {
-      apiKeyCache.set(keyHash, { keyHash, result: { ...result } }, ttlMs);
+    const raw = await lookup(apiKeyRaw);
+    const { expiresAt, ...publicResult } = raw;
+    if (publicResult.valid) {
+      const expiresAtMs = expiresAt ? expiresAt.getTime() : undefined;
+      const effectiveTtlMs = expiresAtMs !== undefined ? Math.min(ttlMs, expiresAtMs - Date.now()) : ttlMs;
+      if (effectiveTtlMs > 0) {
+        apiKeyCache.set(keyHash, { keyHash, result: { ...publicResult }, expiresAtMs }, effectiveTtlMs);
+      }
     }
-    return result;
+    return publicResult;
   };
 }
 
@@ -100,9 +114,10 @@ export async function publishAuthInvalidation(payload: AuthInvalidationPayload):
  */
 export async function initAuthInvalidationSubscriber(): Promise<void> {
   if (authPubSubClient) return;
+  let client: BunNativeRedis | null = null;
   try {
     const channel = getAuthInvalidationChannel();
-    const client = redisClient.duplicate();
+    client = redisClient.duplicate();
     authPubSubClient = client;
     client.on('error', (err: Error) => {
       logger.warn('AuthMiddleware', `Auth PubSub subscriber error: ${err?.message || String(err)}`);
@@ -130,6 +145,10 @@ export async function initAuthInvalidationSubscriber(): Promise<void> {
       await client.quit().catch(() => {});
     }
   } catch (err) {
+    authPubSubClient = null;
+    if (client) {
+      await client.quit().catch(() => {});
+    }
     logger.warn('AuthMiddleware', `Failed to initialize auth PubSub subscriber: ${(err as Error).message}`);
   }
 }
@@ -144,7 +163,7 @@ export async function closeAuthPubSub(): Promise<void> {
   await client.quit().catch(() => {});
 }
 
-async function lookupApiKeyInDb(apiKeyRaw: string): Promise<ApiKeyValidationResult> {
+async function lookupApiKeyInDb(apiKeyRaw: string): Promise<InternalApiKeyLookupResult> {
   if (!apiKeyRaw) return { valid: false, error: 'API Key missing' };
   const [row] = await db
     .select({
@@ -155,6 +174,7 @@ async function lookupApiKeyInDb(apiKeyRaw: string): Promise<ApiKeyValidationResu
       role: apiKeys.role,
       scope: apiKeys.scope,
       sandboxOnly: apiKeys.sandboxOnly,
+      expiresAt: apiKeys.expiresAt,
     })
     .from(apiKeys)
     .innerJoin(tenants, eq(apiKeys.tenantId, tenants.id))
@@ -180,6 +200,7 @@ async function lookupApiKeyInDb(apiKeyRaw: string): Promise<ApiKeyValidationResu
     scope: row.scope as AuthIdentity['scope'],
     isSandbox: row.sandboxOnly,
     sandboxOnly: row.sandboxOnly,
+    expiresAt: row.expiresAt,
   };
 }
 

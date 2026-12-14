@@ -14,8 +14,8 @@ import {
 } from '../src/modules/auth/auth.middleware';
 import { hashString } from '../src/utils/crypto';
 
+const initialCacheTtlMs = env.API_KEY_CACHE_TTL_MS;
 const createdTenantIds: string[] = [];
-const createdTeams: string[] = [];
 const createdAuditResourceIds: string[] = [];
 
 async function waitForCondition(predicate: () => Promise<boolean> | boolean, timeoutMs = 1500): Promise<boolean> {
@@ -30,7 +30,7 @@ async function waitForCondition(predicate: () => Promise<boolean> | boolean, tim
 describe('Opt-in API key cache & admin revocation', () => {
   afterEach(async () => {
     clearApiKeyCache();
-    (env as { API_KEY_CACHE_TTL_MS: number }).API_KEY_CACHE_TTL_MS = 0;
+    (env as { API_KEY_CACHE_TTL_MS: number }).API_KEY_CACHE_TTL_MS = initialCacheTtlMs;
     await closeAuthPubSub();
   });
 
@@ -72,6 +72,76 @@ describe('Opt-in API key cache & admin revocation', () => {
     clearApiKeyCache();
     await cachedLookup('valid_key');
     expect(dbCalls).toBe(4);
+  });
+
+  test('BoundedLruCache TTL expires cached entries and clamps to apiKeys.expiresAt without leaking expiresAt', async () => {
+    let unitCalls = 0;
+    const shortTtlLookup = createCachedKeyValidator(
+      async () => {
+        unitCalls++;
+        return { valid: true, apiKeyId: 'key_ttl', tenantId: 't_ttl', team: 'tm_ttl' };
+      },
+      () => 35,
+    );
+
+    await shortTtlLookup('ttl_key');
+    await shortTtlLookup('ttl_key');
+    expect(unitCalls).toBe(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await shortTtlLookup('ttl_key');
+    expect(unitCalls).toBe(2);
+
+    // Zero/past expiresAt skips caching even when ttlMs > 0
+    let pastCalls = 0;
+    const pastLookup = createCachedKeyValidator(
+      async () => {
+        pastCalls++;
+        return {
+          valid: true,
+          apiKeyId: 'key_past',
+          tenantId: 't_past',
+          team: 'tm_past',
+          expiresAt: new Date(Date.now() - 10),
+        };
+      },
+      () => 30_000,
+    );
+    const pastResult = await pastLookup('past_key');
+    expect('expiresAt' in pastResult).toBe(false);
+    await pastLookup('past_key');
+    expect(pastCalls).toBe(2);
+
+    // Real DB key with short expiresAt clamps cache TTL even when API_KEY_CACHE_TTL_MS=30000
+    const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const tenantId = crypto.randomUUID();
+    const team = `team_exp_${suffix}`;
+    const expRaw = `sk_exp_${suffix}`;
+    createdTenantIds.push(tenantId);
+
+    await db.insert(tenants).values({ id: tenantId, name: 'Expiry Test', slug: team, status: 'active' });
+    await db.insert(teamOwners).values({ team, tenantId });
+    await db.insert(apiKeys).values({
+      id: `key_exp_${suffix}`,
+      tenantId,
+      team,
+      keyHash: hashString(expRaw),
+      name: 'expiring',
+      role: 'DEVELOPER',
+      scope: 'tenant',
+      active: true,
+      expiresAt: new Date(Date.now() + 80),
+    });
+
+    (env as { API_KEY_CACHE_TTL_MS: number }).API_KEY_CACHE_TTL_MS = 30_000;
+
+    const beforeExpiry = await validateApiKey(expRaw);
+    expect(beforeExpiry.valid).toBe(true);
+    expect('expiresAt' in beforeExpiry).toBe(false);
+
+    await new Promise((resolve) => setTimeout(resolve, 110));
+    const afterExpiry = await validateApiKey(expRaw);
+    expect(afterExpiry.valid).toBe(false);
   });
 
   test('clearApiKeyCache supports targeted eviction by keyHash, apiKeyId, and tenantId', async () => {
@@ -142,21 +212,29 @@ describe('Opt-in API key cache & admin revocation', () => {
     expect(evicted).toBe(true);
   });
 
-  test('POST /v1/admin/api-keys/:id/revoke deactivates key in DB, records audit log, and invalidates cache', async () => {
+  test('POST /v1/admin/api-keys/:id/revoke enforces tenant/team scope, is idempotent, records audit log, and invalidates cache', async () => {
     const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const tenantId = crypto.randomUUID();
+    const otherTenantId = crypto.randomUUID();
     const team = `team_rev_${suffix}`;
+    const otherTeam = `team_other_${suffix}`;
     const adminRaw = `sk_admin_${suffix}`;
     const auditorRaw = `sk_auditor_${suffix}`;
     const targetRaw = `sk_target_${suffix}`;
     const targetId = `key_target_${suffix}`;
+    const otherTargetId = `key_other_${suffix}`;
 
-    createdTenantIds.push(tenantId);
-    createdTeams.push(team);
-    createdAuditResourceIds.push(targetId);
+    createdTenantIds.push(tenantId, otherTenantId);
+    createdAuditResourceIds.push(targetId, otherTargetId);
 
-    await db.insert(tenants).values({ id: tenantId, name: 'Revoke Test', slug: team, status: 'active' });
-    await db.insert(teamOwners).values({ team, tenantId });
+    await db.insert(tenants).values([
+      { id: tenantId, name: 'Revoke Test', slug: team, status: 'active' },
+      { id: otherTenantId, name: 'Other Tenant', slug: otherTeam, status: 'active' },
+    ]);
+    await db.insert(teamOwners).values([
+      { team, tenantId },
+      { team: otherTeam, tenantId: otherTenantId },
+    ]);
     await db.insert(apiKeys).values([
       {
         id: `key_admin_${suffix}`,
@@ -188,6 +266,16 @@ describe('Opt-in API key cache & admin revocation', () => {
         scope: 'tenant',
         active: true,
       },
+      {
+        id: otherTargetId,
+        tenantId: otherTenantId,
+        team: otherTeam,
+        keyHash: hashString(`sk_other_${suffix}`),
+        name: 'other-target',
+        role: 'DEVELOPER',
+        scope: 'tenant',
+        active: true,
+      },
     ]);
 
     // Enable opt-in cache so we prove revocation evicts cached positive entries immediately
@@ -209,6 +297,17 @@ describe('Opt-in API key cache & admin revocation', () => {
       }),
     );
     expect(forbiddenRes.status).toBe(403);
+
+    // Cross-tenant / cross-team revocation must return 404 and leave other key active
+    const crossTenantRes = await app.fetch(
+      new Request(`http://localhost/v1/admin/api-keys/${otherTargetId}/revoke`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminRaw}` },
+      }),
+    );
+    expect(crossTenantRes.status).toBe(404);
+    const [otherRow] = await db.select().from(apiKeys).where(eq(apiKeys.id, otherTargetId));
+    expect(otherRow.active).toBe(true);
 
     // Missing key returns 404
     const notFoundRes = await app.fetch(
@@ -241,9 +340,26 @@ describe('Opt-in API key cache & admin revocation', () => {
     const [row] = await db.select().from(apiKeys).where(eq(apiKeys.id, targetId));
     expect(row.active).toBe(false);
 
-    const [audit] = await db.select().from(auditLogs).where(eq(auditLogs.resourceId, targetId));
-    expect(audit).toBeDefined();
-    expect(audit.action).toBe('API_KEY_REVOKE');
-    expect(audit.resourceType).toBe('api_key');
+    const auditsAfterFirst = await db.select().from(auditLogs).where(eq(auditLogs.resourceId, targetId));
+    expect(auditsAfterFirst).toHaveLength(1);
+    expect(auditsAfterFirst[0].action).toBe('API_KEY_REVOKE');
+    expect(auditsAfterFirst[0].resourceType).toBe('api_key');
+
+    // Re-revoking an already-revoked key is idempotent (200) without updating updatedAt or inserting a duplicate audit log
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const secondRes = await app.fetch(
+      new Request(`http://localhost/v1/admin/api-keys/${targetId}/revoke`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminRaw}` },
+      }),
+    );
+    expect(secondRes.status).toBe(200);
+    expect(await secondRes.json()).toEqual({ success: true, apiKeyId: targetId });
+
+    const [rowAfterSecond] = await db.select().from(apiKeys).where(eq(apiKeys.id, targetId));
+    expect(rowAfterSecond.updatedAt.getTime()).toBe(row.updatedAt.getTime());
+
+    const auditsAfterSecond = await db.select().from(auditLogs).where(eq(auditLogs.resourceId, targetId));
+    expect(auditsAfterSecond).toHaveLength(1);
   });
 });

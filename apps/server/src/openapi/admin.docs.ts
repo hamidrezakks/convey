@@ -545,6 +545,8 @@ export const AdminDocs = {
           },
         },
       },
+      '401': { description: 'Missing or invalid API credentials' },
+      '403': { description: 'Platform ORG_ADMIN role required' },
       '404': { description: 'API key not found' },
     },
   },
