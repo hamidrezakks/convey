@@ -59,12 +59,15 @@ describe('GracefulShutdownOrchestrator HTTP drain & readiness grace', () => {
     expect(events).toEqual(['server.stop(false)']);
   });
 
-  test('bounds hanging server.stop(false) by drainTimeoutMs and coalesces concurrent shutdown calls', async () => {
-    let stopCalls = 0;
+  test('bounds hanging server.stop(false) by drainTimeoutMs, falls back to server.stop(true), and coalesces concurrent shutdown calls', async () => {
+    const stopArgs: Array<boolean | undefined> = [];
     const hangingServer = {
-      stop() {
-        stopCalls += 1;
-        return new Promise<void>(() => {});
+      stop(closeActiveConnections?: boolean) {
+        stopArgs.push(closeActiveConnections);
+        if (!closeActiveConnections) {
+          return new Promise<void>(() => {});
+        }
+        return Promise.resolve();
       },
     };
 
@@ -79,7 +82,7 @@ describe('GracefulShutdownOrchestrator HTTP drain & readiness grace', () => {
     await Promise.all([orchestrator.shutdown(), orchestrator.shutdown()]);
     const elapsedMs = Date.now() - startedAt;
 
-    expect(stopCalls).toBe(1);
+    expect(stopArgs).toEqual([false, true]);
     expect(elapsedMs).toBeLessThan(1000);
   });
 

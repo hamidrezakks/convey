@@ -25,13 +25,13 @@ export interface ShutdownOptions {
   closeConnections?: boolean;
 }
 
-async function withTimeout(promise: Promise<unknown>, timeoutMs: number): Promise<void> {
+async function withTimeout(promise: Promise<unknown>, timeoutMs: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      promise.catch(() => {}),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
+    return await Promise.race([
+      promise.catch(() => {}).then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
       }),
     ]);
   } finally {
@@ -96,10 +96,20 @@ export class GracefulShutdownOrchestrator {
     // Stage 2: Stop accepting new HTTP connections and drain in-flight requests
     if (this.server) {
       logger.info('Shutdown', `[Stage 2/6] Draining active HTTP connections (timeout=${this.drainTimeoutMs}ms)...`);
-      await withTimeout(
+      const drained = await withTimeout(
         Promise.resolve().then(() => this.server?.stop(false)),
         this.drainTimeoutMs,
       );
+      if (!drained) {
+        logger.warn(
+          'Shutdown',
+          `HTTP drain timed out after ${this.drainTimeoutMs}ms; force-closing active HTTP connections`,
+        );
+        await withTimeout(
+          Promise.resolve().then(() => this.server?.stop(true)),
+          Math.min(this.drainTimeoutMs, 1_000),
+        );
+      }
     }
 
     // Stage 3: Stop background scheduled task loops & maintenance workers
