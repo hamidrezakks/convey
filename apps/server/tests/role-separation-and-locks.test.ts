@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { createWorkerProbeApp } from '../src';
 import { env } from '../src/config/env';
 import { db, queryClient } from '../src/db';
 import { ensureMonthlyPartitions } from '../src/db/partitions';
-import { areCoreWorkersRunning, closeCoreWorkers, startCoreWorkers } from '../src/queues/core-workers';
+import { areCoreWorkersRunning } from '../src/queues/core-workers';
 import { callbackWorker } from '../src/queues/workers/callback.worker';
 import { customerWebhookWorker } from '../src/queues/workers/customer-webhook-dispatch.worker';
 import { fallbackRetryWorker } from '../src/queues/workers/fallback-retry.worker';
@@ -17,6 +18,30 @@ import {
 import { pruneProcessedOutboxRecords } from '../src/queues/workers/outbox-relay.worker';
 import { providerSendWorker } from '../src/queues/workers/provider-send.worker';
 import { webhookIngestWorker } from '../src/queues/workers/webhook-ingest.worker';
+
+const SERVER_ROOT = path.resolve(import.meta.dir, '..');
+const BOOTSTRAP_MODULE = path.resolve(import.meta.dir, '../src/bootstrap');
+const CORE_WORKERS_MODULE = path.resolve(import.meta.dir, '../src/queues/core-workers');
+const READINESS_MODULE = path.resolve(import.meta.dir, '../src/utils/readiness');
+
+async function runIsolatedBunScript<T>(script: string, extraEnv: Record<string, string> = {}): Promise<T> {
+  const proc = Bun.spawn(['bun', '-e', script], {
+    cwd: SERVER_ROOT,
+    env: { ...process.env, NODE_ENV: 'test', ...extraEnv },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+
+  expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' });
+  const lines = stdout.trim().split('\n');
+  return JSON.parse(lines[lines.length - 1]) as T;
+}
 
 describe('Multi-replica role separation & worker autorun', () => {
   test('core BullMQ workers do not autorun on import', () => {
@@ -39,11 +64,19 @@ describe('Multi-replica role separation & worker autorun', () => {
   });
 
   test('startCoreWorkers() and closeCoreWorkers() manage core worker lifecycle cleanly', async () => {
-    expect(areCoreWorkersRunning()).toBe(false);
-    startCoreWorkers();
-    expect(areCoreWorkersRunning()).toBe(true);
-    await closeCoreWorkers(3000);
-    expect(areCoreWorkersRunning()).toBe(false);
+    const script = `
+      import { areCoreWorkersRunning, closeCoreWorkers, startCoreWorkers } from ${JSON.stringify(CORE_WORKERS_MODULE)};
+      const initial = areCoreWorkersRunning();
+      startCoreWorkers();
+      const started = areCoreWorkersRunning();
+      await closeCoreWorkers(3000);
+      const closed = areCoreWorkersRunning();
+      console.log(JSON.stringify({ initial, started, closed }));
+      process.exit(0);
+    `;
+
+    const summary = await runIsolatedBunScript<{ initial: boolean; started: boolean; closed: boolean }>(script);
+    expect(summary).toEqual({ initial: false, started: true, closed: false });
   });
 
   test('worker probe app exposes health/metrics, enforces metrics auth, and rejects /v1/* routes with 404', async () => {
@@ -146,9 +179,9 @@ describe('Multi-replica role separation & worker autorun', () => {
 
   test("bootstrapService('api') skips partitions & workers while verifying DB and Redis readiness", async () => {
     const script = `
-      import { bootstrapService } from './apps/server/src/bootstrap';
-      import { areCoreWorkersRunning } from './apps/server/src/queues/core-workers';
-      import { appReadiness } from './apps/server/src/utils/readiness';
+      import { bootstrapService } from ${JSON.stringify(BOOTSTRAP_MODULE)};
+      import { areCoreWorkersRunning } from ${JSON.stringify(CORE_WORKERS_MODULE)};
+      import { appReadiness } from ${JSON.stringify(READINESS_MODULE)};
       await bootstrapService('api');
       const status = appReadiness.getStatus();
       console.log(JSON.stringify({
@@ -161,28 +194,13 @@ describe('Multi-replica role separation & worker autorun', () => {
       process.exit(0);
     `;
 
-    const proc = Bun.spawn(['bun', '-e', script], {
-      cwd: process.cwd(),
-      env: { ...process.env, NODE_ENV: 'test', CONVEY_ROLE: 'api' },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-
-    expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: '' });
-    const lines = stdout.trim().split('\n');
-    const summary = JSON.parse(lines[lines.length - 1]) as {
+    const summary = await runIsolatedBunScript<{
       ready: boolean;
       db: string;
       redis: string;
       partitions: string;
       workersRunning: boolean;
-    };
+    }>(script, { CONVEY_ROLE: 'api' });
 
     expect(summary.ready).toBe(true);
     expect(summary.db).toBe('connected');
