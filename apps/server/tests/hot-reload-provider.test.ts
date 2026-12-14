@@ -111,8 +111,8 @@ describe('Provider Lifecycle & Resiliency Engine Suite', () => {
     expect(chatProbe.healthy).toBe(false);
     expect(chatProbe.unsupported).toBe(true);
 
-    const smsProbe = await ProviderRegistry.probeProviderHealth('twilio', {
-      accountSid: 'AC123',
+    const smsProbe = await ProviderRegistry.probeProviderHealth('plivo', {
+      authId: 'PL123',
       authToken: 'secret',
     });
     expect(smsProbe.healthy).toBe(false);

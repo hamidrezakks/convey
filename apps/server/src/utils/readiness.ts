@@ -9,6 +9,7 @@ export enum ComponentStatus {
 export enum PartitionStatus {
   READY = 'ready',
   PENDING = 'pending',
+  SKIPPED = 'skipped',
   ERROR = 'error',
 }
 

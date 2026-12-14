@@ -213,7 +213,7 @@ describe('Multi-replica role separation & worker autorun', () => {
     expect(summary.ready).toBe(true);
     expect(summary.db).toBe('connected');
     expect(summary.redis).toBe('connected');
-    expect(summary.partitions).toBe('pending');
+    expect(summary.partitions).toBe('skipped');
     expect(summary.workersRunning).toBe(false);
     expect(summary.sendWorkerCreated).toBe(false);
     expect(summary.webhookWorkerCreated).toBe(false);

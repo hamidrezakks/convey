@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 import type { ChannelRequest, Recipients } from '../../modules/messaging/messaging.types';
 
@@ -30,8 +31,8 @@ export const messages = pgTable(
     index('idx_messages_public_id_created').on(table.publicId, table.createdAt),
     index('idx_messages_team_created').on(table.team, table.createdAt),
     index('idx_messages_state_created').on(table.state, table.createdAt),
-    index('idx_messages_state_scheduled').on(table.state, table.scheduledAt),
     index('idx_messages_sandbox').on(table.team, table.isSandbox, table.createdAt),
+    index('idx_messages_state_scheduled').on(table.state, table.scheduledAt).where(sql`${table.state} = 'scheduled'`),
   ],
 );
 

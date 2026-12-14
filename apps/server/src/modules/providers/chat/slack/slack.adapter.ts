@@ -1,6 +1,6 @@
 import type { ProviderAdapter } from '../../core/provider-adapter';
 import { normalizeProviderConfig } from '../../core/provider-config';
-import { providerFetch } from '../../core/provider-http';
+import { providerFetch, runHealthProbe } from '../../core/provider-http';
 import {
   Channel,
   ErrorCategory,
@@ -35,6 +35,42 @@ export class SlackChatAdapter implements ProviderAdapter<SlackChatAdapterConfig,
   hasSetup(configOverride?: SlackChatAdapterConfig): boolean {
     const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
     return Boolean(config.webhookUrl || config.botToken);
+  }
+
+  async probeHealth(
+    configOverride?: SlackChatAdapterConfig,
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }> {
+    const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
+    if (config.botToken) {
+      const botToken = config.botToken;
+      return runHealthProbe(async (signal) => {
+        const response = await providerFetch('https://slack.com/api/auth.test', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${botToken}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          signal,
+        });
+        let body: SlackApiResponse = {};
+        try {
+          body = (await response.json()) as SlackApiResponse;
+        } catch {
+          body = {};
+        }
+        const ok = response.ok && body.ok === true;
+        return { ok, message: ok ? `HTTP ${response.status}` : body.error || `HTTP ${response.status}` };
+      });
+    }
+    if (config.webhookUrl) {
+      return {
+        healthy: false,
+        latencyMs: 0,
+        unsupported: true,
+        message: 'Slack webhook-only mode does not support non-mutating health probing',
+      };
+    }
+    return { healthy: false, latencyMs: 0, message: 'Slack webhookUrl or botToken is missing' };
   }
 
   transformRequest(options: ProviderSendOptions, config?: SlackChatAdapterConfig): SlackApiRequest {

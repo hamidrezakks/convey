@@ -1,7 +1,7 @@
 import { parseFetchResponse } from '../../../../utils/http';
 import type { ProviderAdapter } from '../../core/provider-adapter';
 import { normalizeProviderConfig } from '../../core/provider-config';
-import { providerFetch } from '../../core/provider-http';
+import { providerFetch, runHealthProbe } from '../../core/provider-http';
 import {
   Channel,
   ErrorCategory,
@@ -44,6 +44,26 @@ export class SendgridEmailAdapter
   hasSetup(configOverride?: SendgridEmailAdapterConfig): boolean {
     const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
     return Boolean(config.apiKey);
+  }
+
+  async probeHealth(
+    configOverride?: SendgridEmailAdapterConfig,
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }> {
+    const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
+    if (!config.apiKey) {
+      return { healthy: false, latencyMs: 0, message: 'SendGrid API key is missing' };
+    }
+    return runHealthProbe(async (signal) => {
+      const response = await providerFetch('https://api.sendgrid.com/v3/scopes', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          Accept: 'application/json',
+        },
+        signal,
+      });
+      return { ok: response.ok, message: `HTTP ${response.status}` };
+    });
   }
 
   transformRequest(options: ProviderSendOptions, config?: SendgridEmailAdapterConfig): SendgridApiRequest {

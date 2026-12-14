@@ -1,5 +1,6 @@
 import type { ProviderAdapter } from '../../core/provider-adapter';
 import { normalizeProviderConfig } from '../../core/provider-config';
+import { runHealthProbe } from '../../core/provider-http';
 import {
   Channel,
   ErrorCategory,
@@ -36,6 +37,31 @@ export class TwilioSmsAdapter implements ProviderAdapter<TwilioAdapterConfig, Tw
   hasSetup(configOverride?: TwilioAdapterConfig): boolean {
     const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
     return Boolean(config.accountSid && config.authToken);
+  }
+
+  async probeHealth(
+    configOverride?: TwilioAdapterConfig,
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }> {
+    const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
+    if (!config.accountSid || !config.authToken) {
+      return { healthy: false, latencyMs: 0, message: 'Twilio accountSid and authToken are required' };
+    }
+    const accountSid = config.accountSid;
+    const authToken = config.authToken;
+    const transportFetch = createTransportFetch(config?.proxy);
+    return runHealthProbe(async (signal) => {
+      const origin = config.baseUrl ? new URL(config.baseUrl).origin : 'https://api.twilio.com';
+      const response = await transportFetch(`${origin}/2010-04-01/Accounts/${encodeURIComponent(accountSid)}.json`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+          Accept: 'application/json',
+        },
+        redirect: 'error',
+        signal,
+      });
+      return { ok: response.ok, message: `HTTP ${response.status}` };
+    });
   }
 
   transformRequest(options: ProviderSendOptions, config?: TwilioAdapterConfig): TwilioApiRequest {

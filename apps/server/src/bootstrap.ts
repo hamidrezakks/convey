@@ -34,6 +34,8 @@ export async function bootstrapService(role: Env['CONVEY_ROLE'] = env.CONVEY_ROL
       await ensureMonthlyPartitions();
       appReadiness.setPartitionsStatus(PartitionStatus.READY);
       logger.info('Bootstrap', 'Postgres monthly partition boundaries verified');
+    } else {
+      appReadiness.setPartitionsStatus(PartitionStatus.SKIPPED);
     }
   } catch (err: unknown) {
     appReadiness.setDbStatus(ComponentStatus.ERROR);

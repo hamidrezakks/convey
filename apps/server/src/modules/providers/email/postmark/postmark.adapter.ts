@@ -1,6 +1,6 @@
 import type { ProviderAdapter } from '../../core/provider-adapter';
 import { normalizeProviderConfig } from '../../core/provider-config';
-import { providerFetch } from '../../core/provider-http';
+import { providerFetch, runHealthProbe } from '../../core/provider-http';
 import {
   Channel,
   ErrorCategory,
@@ -44,6 +44,27 @@ export class PostmarkEmailAdapter
   hasSetup(configOverride?: PostmarkEmailAdapterConfig): boolean {
     const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
     return Boolean(config.serverToken);
+  }
+
+  async probeHealth(
+    configOverride?: PostmarkEmailAdapterConfig,
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }> {
+    const config = normalizeProviderConfig(this.id, { ...this.config, ...configOverride });
+    if (!config.serverToken) {
+      return { healthy: false, latencyMs: 0, message: 'Postmark serverToken is missing' };
+    }
+    const serverToken = config.serverToken;
+    return runHealthProbe(async (signal) => {
+      const response = await providerFetch('https://api.postmarkapp.com/server', {
+        method: 'GET',
+        headers: {
+          'X-Postmark-Server-Token': serverToken,
+          Accept: 'application/json',
+        },
+        signal,
+      });
+      return { ok: response.ok, message: `HTTP ${response.status}` };
+    });
   }
 
   transformRequest(options: ProviderSendOptions, config?: PostmarkEmailAdapterConfig): PostmarkApiRequest {

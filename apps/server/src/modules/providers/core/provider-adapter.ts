@@ -19,5 +19,7 @@ export interface ProviderAdapter<TConfig = Record<string, unknown>, TReq = unkno
   transformResponse?(response: TRes, statusCode?: number, rawBody?: unknown): ProviderSendResult;
   verifyWebhook?(request: Request, rawBody: string, config?: TConfig): Promise<boolean>;
   parseWebhook?(body: unknown, headers?: Record<string, string>): NormalizedWebhookEvent[];
-  probeHealth?(config?: TConfig): Promise<{ healthy: boolean; latencyMs: number; message?: string }>;
+  probeHealth?(
+    config?: TConfig,
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }>;
 }
