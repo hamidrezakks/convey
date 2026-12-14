@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'bun:test';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { type CodeLanguage, tokenizeCode } from './syntax-highlight';
 
 describe('tokenizeCode', () => {
   it('returns empty array for empty input', () => {
-    expect(tokenizeCode('', 'ts')).toEqual([]);
+    assert.deepEqual(tokenizeCode('', 'ts'), []);
   });
 
   it('losslessly reconstructs original source across every supported language', () => {
@@ -37,20 +38,23 @@ describe('tokenizeCode', () => {
     for (const sample of samples) {
       const tokens = tokenizeCode(sample.code, sample.lang);
       const rebuilt = tokens.map((t) => t.value).join('');
-      expect(rebuilt).toBe(sample.code);
-      expect(tokens.some((t) => t.type !== 'plain')).toBe(true);
+      assert.equal(rebuilt, sample.code);
+      assert.equal(
+        tokens.some((t) => t.type !== 'plain'),
+        true,
+      );
     }
   });
 
   it('classifies comments, strings, keywords, numbers, and json keys accurately', () => {
     const jsonTokens = tokenizeCode('{"state": "accepted", "total": 2}', 'json');
-    expect(jsonTokens.find((t) => t.value === '"state"')?.type).toBe('key');
-    expect(jsonTokens.find((t) => t.value === '"accepted"')?.type).toBe('string');
-    expect(jsonTokens.find((t) => t.value === '2')?.type).toBe('number');
+    assert.equal(jsonTokens.find((t) => t.value === '"state"')?.type, 'key');
+    assert.equal(jsonTokens.find((t) => t.value === '"accepted"')?.type, 'string');
+    assert.equal(jsonTokens.find((t) => t.value === '2')?.type, 'number');
 
     const tsTokens = tokenizeCode('// comment\nconst ok = true;', 'ts');
-    expect(tsTokens.find((t) => t.value === '// comment')?.type).toBe('comment');
-    expect(tsTokens.find((t) => t.value === 'const')?.type).toBe('keyword');
-    expect(tsTokens.find((t) => t.value === 'true')?.type).toBe('keyword');
+    assert.equal(tsTokens.find((t) => t.value === '// comment')?.type, 'comment');
+    assert.equal(tsTokens.find((t) => t.value === 'const')?.type, 'keyword');
+    assert.equal(tsTokens.find((t) => t.value === 'true')?.type, 'keyword');
   });
 });
