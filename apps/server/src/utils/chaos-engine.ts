@@ -14,17 +14,21 @@ export class ChaosEngine {
   private failureRate: number;
 
   constructor(config?: ChaosConfig) {
-    this.enabled = config?.enabled ?? process.env.ENABLE_CHAOS_ENGINE === 'true';
+    this.enabled =
+      process.env.NODE_ENV === 'production' ? false : (config?.enabled ?? process.env.ENABLE_CHAOS_ENGINE === 'true');
     this.latencyMinMs = config?.latencyMinMs ?? 50;
     this.latencyMaxMs = config?.latencyMaxMs ?? 300;
     this.failureRate = config?.failureRate ?? 0.05;
   }
 
   isEnabled(): boolean {
-    return this.enabled;
+    return process.env.NODE_ENV !== 'production' && this.enabled;
   }
 
   enable(): void {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('ChaosEngine cannot be enabled in production');
+    }
     this.enabled = true;
   }
 
@@ -33,6 +37,9 @@ export class ChaosEngine {
   }
 
   configure(config: Partial<ChaosConfig>): void {
+    if (config.enabled === true && process.env.NODE_ENV === 'production') {
+      throw new Error('ChaosEngine cannot be enabled in production');
+    }
     if (config.enabled !== undefined) this.enabled = config.enabled;
     if (config.latencyMinMs !== undefined) this.latencyMinMs = config.latencyMinMs;
     if (config.latencyMaxMs !== undefined) this.latencyMaxMs = config.latencyMaxMs;
@@ -40,7 +47,7 @@ export class ChaosEngine {
   }
 
   async executeFaultInjection(target: string): Promise<void> {
-    if (!this.enabled) return;
+    if (process.env.NODE_ENV === 'production' || !this.enabled) return;
 
     // 1. Latency Injection
     if (this.latencyMaxMs > 0) {

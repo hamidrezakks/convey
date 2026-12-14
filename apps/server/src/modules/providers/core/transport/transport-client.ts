@@ -1,6 +1,9 @@
 import dns from 'node:dns/promises';
+import { isIP } from 'node:net';
+import { env } from '../../../../config/env';
 import { logger } from '../../../../utils/logger';
 import { observeProviderResponse } from '../../../../utils/provider-retry-context';
+import { isPublicWebhookAddress } from '../../../../utils/webhook-destination';
 import { ErrorCategory } from '../provider-types';
 import { createHttpProxyFetch } from './http-proxy-tunnel';
 import { isProxyBypassed } from './proxy-matcher';
@@ -140,6 +143,8 @@ export async function executeProviderRequest(
   }
 }
 
+const PROXY_DIAGNOSTIC_TARGET_ERROR = 'Proxy diagnostics require HTTPS targets and public addresses';
+
 /**
  * Diagnostic tool to probe and verify connectivity of a configured proxy server.
  */
@@ -151,23 +156,68 @@ export async function testProxyConnectivity(
   let dnsLatencyMs: number | undefined;
   let resolvedIp: string | undefined;
 
-  // 1. DNS Resolution Probe
+  const failResult = (error: string): ProxyDiagnosticResult => ({
+    success: false,
+    proxyType: proxyConfig.type,
+    proxyHost: proxyConfig.host,
+    proxyPort: proxyConfig.port,
+    resolvedIp,
+    dnsLatencyMs,
+    handshakeLatencyMs: 0,
+    e2eLatencyMs: Math.round(performance.now() - startTime),
+    error,
+    timestamp: new Date().toISOString(),
+  });
+
+  // 0. Validate target URL (must always be HTTPS without credentials) & literal IPs before DNS/HTTP I/O
+  let targetUrl: URL;
+  try {
+    targetUrl = new URL(targetTestUrl);
+  } catch {
+    return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+  }
+  if (targetUrl.protocol !== 'https:' || targetUrl.username || targetUrl.password) {
+    return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+  }
+
+  const targetHost = targetUrl.hostname.replace(/^\[|\]$/g, '');
+  if (!targetHost || (isIP(targetHost) && !isPublicWebhookAddress(targetHost))) {
+    return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+  }
+
+  const proxyHost = proxyConfig.host?.trim().replace(/^\[|\]$/g, '') ?? '';
+  if (!proxyHost) {
+    return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+  }
+  if (!env.CONVEY_ALLOW_PRIVATE_PROXY && isIP(proxyHost) && !isPublicWebhookAddress(proxyHost)) {
+    return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+  }
+
+  // 1. DNS Resolution Probe (verify proxy & target hostnames resolve only to public addresses)
   try {
     const dnsStart = performance.now();
-    const lookup = await dns.lookup(proxyConfig.host);
+    const proxyAddrs = await dns.lookup(proxyHost, { all: true });
     dnsLatencyMs = Math.round((performance.now() - dnsStart) * 100) / 100;
-    resolvedIp = lookup.address;
+    if (!proxyAddrs.length) {
+      return failResult(`Proxy DNS lookup failed for ${proxyConfig.host}: no addresses resolved`);
+    }
+    resolvedIp = proxyAddrs[0].address;
+    if (!env.CONVEY_ALLOW_PRIVATE_PROXY && proxyAddrs.some(({ address }) => !isPublicWebhookAddress(address))) {
+      return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+    }
   } catch (err: unknown) {
-    return {
-      success: false,
-      proxyType: proxyConfig.type,
-      proxyHost: proxyConfig.host,
-      proxyPort: proxyConfig.port,
-      handshakeLatencyMs: 0,
-      e2eLatencyMs: Math.round(performance.now() - startTime),
-      error: `Proxy DNS lookup failed for ${proxyConfig.host}: ${(err as Error).message}`,
-      timestamp: new Date().toISOString(),
-    };
+    return failResult(`Proxy DNS lookup failed for ${proxyConfig.host}: ${(err as Error).message}`);
+  }
+
+  if (!isIP(targetHost)) {
+    try {
+      const targetAddrs = await dns.lookup(targetHost, { all: true });
+      if (!targetAddrs.length || targetAddrs.some(({ address }) => !isPublicWebhookAddress(address))) {
+        return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+      }
+    } catch {
+      return failResult(PROXY_DIAGNOSTIC_TARGET_ERROR);
+    }
   }
 
   // 2. Handshake & Target Connection Probe
@@ -198,18 +248,6 @@ export async function testProxyConnectivity(
       timestamp: new Date().toISOString(),
     };
   } catch (err: unknown) {
-    const e2eLatencyMs = Math.round(performance.now() - startTime);
-    return {
-      success: false,
-      proxyType: proxyConfig.type,
-      proxyHost: proxyConfig.host,
-      proxyPort: proxyConfig.port,
-      resolvedIp,
-      dnsLatencyMs,
-      handshakeLatencyMs: 0,
-      e2eLatencyMs,
-      error: `Proxy connection probe failed: ${(err as Error).message}`,
-      timestamp: new Date().toISOString(),
-    };
+    return failResult(`Proxy connection probe failed: ${(err as Error).message}`);
   }
 }

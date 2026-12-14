@@ -1,5 +1,6 @@
 import { Channel, type MessageStatus, type SuppressionReason } from '@convey/shared';
 import { Hono } from 'hono';
+import { env } from '../../config/env';
 import type { AppEnv } from '../../http/env';
 import { readOptionalJson } from '../../http/validation';
 import { AdminDocs, withOpenApi } from '../../openapi';
@@ -189,6 +190,12 @@ export const adminController = new Hono<AppEnv>({ strict: false })
   .post(
     '/providers/seed-all',
     withOpenApi(AdminDocs.providersSeedAll, async () => {
+      if (env.NODE_ENV === 'production') {
+        return jsonResponse(
+          { error: { code: 'FORBIDDEN', message: 'Provider seeding is disabled in production' } },
+          403,
+        );
+      }
       const res = await adminService.seedAllProviders();
       return jsonResponse(res, 200);
     }),
