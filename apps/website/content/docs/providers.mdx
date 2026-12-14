@@ -8,10 +8,10 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
 # Provider Catalog & Readiness
 
-Convey includes adapter modules and catalog metadata for email, SMS, WhatsApp, push, chat, and tool transports. A catalog entry describes an integration boundary; it does not establish live delivery, vendor feature parity, measured latency, or current account health.
+Convey separates provider integration boundaries from delivery readiness so teams can configure encrypted credentials and route messages safely without accidentally enabling unverified transports.
 
-<Callout type="info" title="Twenty incomplete native adapters remain unavailable">
-  Credentials, registry overrides, or administrative registration cannot enable an incomplete adapter. Seeding creates disabled entries and preserves existing credentials. Vendor-specific contract evidence is required before an adapter can leave the unavailable cohort.
+<Callout type="info" title="Adapter readiness gates (Pre-release)">
+  Resend and Twilio hold focused offline contract suites. Twenty incomplete native adapters remain gated off in code—credentials, registry overrides, or admin registration cannot enable them until vendor-specific contract evidence is recorded. A catalog entry never implies live delivery, latency, or vendor feature parity.
 </Callout>
 
 ## Readiness Evidence

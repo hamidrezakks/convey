@@ -100,7 +100,7 @@ export function FinalCtaSection() {
           </div>
 
           <p className="text-[11px] font-mono text-slate-400 pt-2">
-            Pre-release · Single-region mock-qualified · Readiness-gated provider adapters
+            Open-source self-hosted stack · PostgreSQL 18 + Redis/DragonflyDB · Pre-release
           </p>
         </div>
       </div>

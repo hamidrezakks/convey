@@ -3,7 +3,13 @@ title: Containers & Deployment
 description: Build the checked-in Docker targets, configure evaluation stacks, and understand pre-release deployment requirements.
 ---
 
-Convey is pre-release. The repository supplies Docker targets and Compose configurations for development and evaluation; these do not establish production readiness. The API requires PostgreSQL 18 and a Redis-compatible queue store, and starts its background workers in the same process.
+import { Callout } from 'fumadocs-ui/components/callout';
+
+Convey runs with a minimal infrastructure footprint: **PostgreSQL 18 + a Redis-compatible queue store (DragonflyDB or Redis)**—with no Kafka, ZooKeeper, or MongoDB required. By default (`CONVEY_ROLE=all`), the server runs HTTP ingestion and background workers in a single process, or scales horizontally using the same image with `CONVEY_ROLE=api` and `CONVEY_ROLE=worker`.
+
+<Callout type="info" title="Pre-release deployment scope">
+  The repository provides Docker targets and Compose files for evaluation and staging setups. Verify your secrets, backups, TLS termination, and live provider accounts before routing production traffic.
+</Callout>
 
 ## Build local images
 
@@ -69,7 +75,7 @@ docker compose -f docker-compose.service.yml up -d --build
 docker compose -f docker-compose.service.yml logs convey-server
 ```
 
-Start application services only after the infrastructure is healthy. There is no separate worker service or `bun run worker` script. The console uses `CONVEY_API_INTERNAL_URL` and `CONVEY_PLUGINS_INTERNAL_URL` for runtime same-origin proxying.
+Start application services only after the infrastructure is healthy. Both `CONVEY_ROLE=api` (stateless Hono HTTP ingestion) and `CONVEY_ROLE=worker` (outbox relay, BullMQ, and scheduler workers coordinated with PostgreSQL advisory locks) run from the same `convey-server` image—there is no separate worker Dockerfile target or `bun run worker` script. The console uses `CONVEY_API_INTERNAL_URL` and `CONVEY_PLUGINS_INTERNAL_URL` for runtime same-origin proxying.
 
 For additional provider simulation, `docker-compose.providers.yml` is an overlay:
 
@@ -97,13 +103,13 @@ The initializer rejects changed pre-release baselines and unmarked nonempty sche
 | `/health/liveness` | The HTTP process is alive; this is the image's healthcheck. |
 | `/health/readiness` | Bootstrap readiness and component/worker state; returns `503` when unready. |
 | `/health` | Live database/Redis checks and readiness details. |
-| `/metrics` | Prometheus exposition; restrict network access. |
-| `/swagger` | Generated OpenAPI UI; restrict exposure as needed. |
+| `/metrics` | Prometheus exposition; restrict network access and optionally set `METRICS_AUTH_TOKEN`. |
+| `/swagger` | Generated OpenAPI UI; disabled by default when `NODE_ENV=production` unless `ENABLE_SWAGGER=true`. |
 
 The console defaults to host port `5173`. The documentation website runs separately on `5174`; see the [website deployment guide](https://github.com/hamidrezakks/convey/blob/main/docs/deployment-website.md) for its own container and CI configuration. Plugins listen internally on `3001` in Compose.
 
 ## Shutdown and rollout requirements
 
-`SIGTERM` and `SIGINT` mark readiness false, stop background loops, await BullMQ worker closures, flush metrics and webhook buffers, then close connections. Configure ingress to stop routing to unready instances and allow time for active jobs to drain. The implementation does not establish a fixed 15-second drain deadline or a zero-data-loss guarantee.
+`SIGTERM` and `SIGINT` mark readiness `false` (waiting `SHUTDOWN_READINESS_GRACE_MS`, defaulting to `2000` ms in `production` or `0` otherwise), stop background loops, await BullMQ worker closures up to `SHUTDOWN_DRAIN_TIMEOUT_MS` (default `10000` ms), flush metrics and webhook buffers, and close connections. Configure ingress to stop routing to unready instances and allow time for active jobs to drain. Graceful drain does not guarantee zero data loss under abrupt crashes.
 
 Before external exposure, configure HTTPS, independent secrets, network restrictions, durable queue storage, database backups and restore validation, monitoring, and verified signed vendor callback ingress. Load and recovery qualification must reflect your actual providers and deployment. No Kubernetes manifests or Helm chart are supplied in this repository; orchestration-specific resources and rollout policies need their own validation.

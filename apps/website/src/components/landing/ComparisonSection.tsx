@@ -14,6 +14,12 @@ interface ComparisonRow {
 
 const comparisonRows: ComparisonRow[] = [
   {
+    capability: 'Infrastructure Footprint',
+    diy: { label: 'Ad-hoc workers + extra brokers & cron jobs', tone: 'warn' },
+    saas: { label: 'Vendor-hosted black box; zero infra control', tone: 'bad' },
+    convey: 'Only PostgreSQL 18 + Redis/DragonflyDB — no Kafka, ZooKeeper, or MongoDB',
+  },
+  {
     capability: 'Ingestion & Idempotency',
     diy: { label: 'Ad-hoc DB inserts & race-prone retries', tone: 'bad' },
     saas: { label: 'Vendor black-box queue', tone: 'warn' },
@@ -54,8 +60,8 @@ const comparisonRows: ComparisonRow[] = [
 const capabilityTiles = [
   {
     icon: Server,
-    title: 'API & Worker Split (CONVEY_ROLE)',
-    body: 'Scale stateless Hono ingestion separately from BullMQ/outbox workers with advisory-locked maintenance.',
+    title: 'Zero-Bloat Stack & CONVEY_ROLE Split',
+    body: 'Start in one process on PostgreSQL 18 + Redis/DragonflyDB—no Kafka or MongoDB—then split API ingestion from workers via CONVEY_ROLE.',
   },
   {
     icon: Lock,

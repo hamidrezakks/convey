@@ -14,6 +14,7 @@ These defaults come from `apps/server/src/config/env.ts`.
 | `PORT` | `3000` | HTTP listener port; the server binds to `0.0.0.0`. |
 | `NODE_ENV` | `development` | `development`, `test` or `production`; test mode does not start the listener through the normal entrypoint. |
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn` or `error`. |
+| `CONVEY_ROLE` | `all` | Process role: `all` (HTTP + workers), `api` (stateless HTTP ingestion only), or `worker` (outbox relay, BullMQ, and scheduler workers). |
 | `CONVEY_REQUIRE_AUTH` | `true` | Accepts `true` or `false`; disabling auth is rejected in production. |
 | `POSTGRES_DB` | `db-convey` | An explicit value overrides the path in a valid `DATABASE_URL`. Otherwise the URL path supplies the database name. |
 | `DATABASE_URL` | `postgres://user:password@localhost:5432/db-convey` | Core PostgreSQL connection string; set real credentials. |
@@ -22,7 +23,22 @@ These defaults come from `apps/server/src/config/env.ts`.
 | `REDIS_KEY_PREFIX` | `convey` | Namespace for Convey Redis keys and BullMQ prefixes; use a fresh isolated namespace after queue-format changes. |
 | `BULLMQ_SCHEDULING_HORIZON_SECONDS` | `1800` | Scheduling horizon in seconds. More distant messages remain in PostgreSQL until promotion. |
 
-`HOST`, `CORS_ORIGIN`, `DB_POOL_MIN`, `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `REDIS_MAX_CONNECTIONS`, `BULLMQ_CONCURRENCY`, `OUTBOX_POLL_INTERVAL_MS` and `OUTBOX_BATCH_SIZE` are not supported server environment settings. The API's CORS configuration is currently fixed in source; worker tuning is defined in worker code.
+## Security, scaling & graceful shutdown
+
+| Variable | Default | Behavior |
+| --- | --- | --- |
+| `CORS_ALLOWED_ORIGINS` | `""` | Comma-separated list of allowed CORS origins; empty disables the cross-origin allowlist. |
+| `ENABLE_SWAGGER` | `true` outside production (`false` in `production`) | Serves the `/swagger` interactive OpenAPI UI when enabled. |
+| `METRICS_AUTH_TOKEN` | Unset | Optional bearer token required for `/metrics` requests when configured. |
+| `MAX_BODY_BYTES` | `1048576` | Maximum request payload size in bytes (`1 MiB`) for standard endpoints. |
+| `MAX_BULK_BODY_BYTES` | `5242880` | Maximum request payload size in bytes (`5 MiB`) for `POST /v1/messages/bulk`. |
+| `INGRESS_RATE_LIMIT_PER_MIN` | `600` | Per-process ingress rate limit in requests per minute (`0` disables the limiter). |
+| `CONVEY_ALLOW_PRIVATE_PROXY` | `false` | Allows private-network proxy targets only when explicitly set to `true`. |
+| `SHUTDOWN_READINESS_GRACE_MS` | `2000` in `production` (`0` otherwise) | Delay after marking readiness `false` before draining workers and connections on `SIGTERM`/`SIGINT`. |
+| `SHUTDOWN_DRAIN_TIMEOUT_MS` | `10000` | Maximum drain timeout in milliseconds when closing active workers and connections. |
+| `API_KEY_CACHE_TTL_MS` | `0` | Disabled by default (`0`). A positive TTL enables opt-in in-memory API key caching with Redis PubSub revocation. |
+
+`HOST`, `CORS_ORIGIN`, `DB_POOL_MIN`, `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `REDIS_MAX_CONNECTIONS`, `BULLMQ_CONCURRENCY`, `OUTBOX_POLL_INTERVAL_MS` and `OUTBOX_BATCH_SIZE` are not supported server environment settings. Worker concurrency and outbox polling intervals are defined in worker code.
 
 ## Authentication and webhooks
 

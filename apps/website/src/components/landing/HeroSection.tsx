@@ -28,15 +28,17 @@ const heroTabs: {
 const convey = new Convey({
   apiKey: process.env.CONVEY_API_KEY!,
   baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
-  teamId: 'orders',
+  teamId: 'auth',
 });
 
 const accepted = await convey.messages.send({
   channel: Channel.SMS,
-  recipient: '+14155552671',
+  recipient: '+14155550192',
+  userId: 'usr_9041',
+  category: 'SECURITY',
   priority: MessagePriority.CRITICAL,
-  idempotencyKey: 'order-482-confirm',
-  content: { body: 'Order #482 confirmed.' },
+  idempotencyKey: 'otp-login-9041',
+  content: { body: 'Your verification code is 849201.' },
 });
 
 console.log(accepted.messageId, accepted.state);
@@ -52,13 +54,14 @@ console.log(accepted.messageId, accepted.state);
   -H "Authorization: Bearer $CONVEY_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "idempotencyKey": "order-482-confirm",
-    "userId": "customer-482",
-    "team": "orders",
-    "category": "transactional",
+    "idempotencyKey": "otp-login-9041",
+    "userId": "usr_9041",
+    "team": "auth",
+    "category": "SECURITY",
     "country": "US",
-    "recipients": { "phone": "+14155552671" },
-    "channels": [{ "channel": "sms", "content": { "text": "Order #482 confirmed." } }]
+    "priority": "critical",
+    "recipients": { "phone": "+14155550192" },
+    "channels": [{ "channel": "sms", "content": { "text": "Your verification code is 849201." } }]
   }'`,
     footerNote: '1 Redis SET NX (owner-token guarded) + 1 PostgreSQL 18 outbox transaction.',
   },
@@ -73,15 +76,17 @@ from convey import Channel, Convey, MessagePriority
 client = Convey(
     api_key=os.environ["CONVEY_API_KEY"],
     base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
-    team_id="orders",
+    team_id="auth",
 )
 
 accepted = client.messages.send(
     channel=Channel.SMS,
-    recipient="+14155552671",
+    recipient="+14155550192",
+    user_id="usr_9041",
+    category="SECURITY",
     priority=MessagePriority.CRITICAL,
-    idempotency_key="order-482-confirm",
-    content={"body": "Order #482 confirmed."},
+    idempotency_key="otp-login-9041",
+    content={"body": "Your verification code is 849201."},
 )
 
 print(accepted.message_id, accepted.state)`,
@@ -105,14 +110,16 @@ import (
 func main() {
 	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
 		convey.WithBaseURL("http://localhost:3000"),
-		convey.WithTeamID("orders"),
+		convey.WithTeamID("auth"),
 	)
 	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
 		Channel:        convey.ChannelSMS,
-		Recipient:      "+14155552671",
+		Recipient:      "+14155550192",
+		UserID:         "usr_9041",
+		Category:       "SECURITY",
 		Priority:       convey.PriorityCritical,
-		IdempotencyKey: "order-482-confirm",
-		Content:        &convey.MessageContent{Body: "Order #482 confirmed."},
+		IdempotencyKey: "otp-login-9041",
+		Content:        &convey.MessageContent{Body: "Your verification code is 849201."},
 	})
 	if err != nil {
 		panic(err)

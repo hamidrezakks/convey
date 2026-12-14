@@ -1,6 +1,7 @@
 import { ApiStudioSection } from '@/components/landing/ApiStudioSection';
 import { ComparisonSection } from '@/components/landing/ComparisonSection';
 import { ConsoleShowcaseSection } from '@/components/landing/ConsoleShowcaseSection';
+import { FaqSection } from '@/components/landing/FaqSection';
 import { FinalCtaSection } from '@/components/landing/FinalCtaSection';
 import { HeroSection } from '@/components/landing/HeroSection';
 import { PipelineSimulatorSection } from '@/components/landing/PipelineSimulatorSection';
@@ -18,7 +19,7 @@ export default function HomePage() {
       {/* Sticky Light Frosted Navbar */}
       <Navbar />
 
-      {/* 7 Distinct Light Editorial Bands + Obsidian Code/Console Windows */}
+      {/* Crisp Light Editorial Bands + Obsidian Code/Console Windows */}
       <main id="main-content" className="flex-1" tabIndex={-1}>
         <HeroSection />
         <PipelineSimulatorSection />
@@ -26,6 +27,7 @@ export default function HomePage() {
         <ApiStudioSection />
         <ComparisonSection />
         <ProofAndProvidersSection />
+        <FaqSection />
         <FinalCtaSection />
       </main>
 

@@ -3,9 +3,15 @@ title: REST API Reference
 description: Current pre-release REST routes, message payloads, acceptance responses, and bulk outcomes.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+
 # REST API Reference
 
-Convey is pre-release. This reference describes the current Hono + Zod v4 server implementation; acceptance is asynchronous and does not mean delivery. The [repository API reference](https://github.com/hamidrezakks/convey/blob/main/docs/api.md) covers additional routes, and the [V1 contract candidate](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-contracts.md) records the current guarantees and limits.
+Send, schedule, trace, replay, and manage customer notifications through Convey's Hono + Zod v4 HTTP API. See the [repository API reference](https://github.com/hamidrezakks/convey/blob/main/docs/api.md) for additional routes and the [V1 contract candidate](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-contracts.md) for current schema guarantees.
+
+<Callout type="info" title="Pre-release contract · Acceptance is asynchronous">
+  `POST /v1/messages` returns `202 Accepted` with an opaque `msg_<ULID>` once durability is committed to PostgreSQL—provider calls and delivery receipts run asynchronously afterwards.
+</Callout>
 
 ## Base URL and authentication
 

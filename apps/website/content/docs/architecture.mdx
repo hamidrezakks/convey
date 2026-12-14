@@ -7,10 +7,10 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 # Convey System Architecture
 
-Convey separates synchronous acceptance from asynchronous delivery. The supported qualification target is one regional deployment with Bun 1.4.5, Hono + Zod v4, PostgreSQL 18, a Redis-compatible store, server workers, the web console, and optional plugins. Local ARM64 tests do not establish AMD64 support, active-active correctness, geographic failover, or production throughput.
+Convey separates synchronous API acceptance from asynchronous provider delivery on a two-store stack: **PostgreSQL 18 + Redis / DragonflyDB**. Built with Bun 1.4.5 and Hono + Zod v4, the same binary can run unified (`CONVEY_ROLE=all`) or split into stateless HTTP ingress (`CONVEY_ROLE=api`) and background dispatch workers (`CONVEY_ROLE=worker`) coordinated via PostgreSQL advisory locks.
 
-<Callout type="info" title="Acceptance is not delivery">
-  A successful send returns HTTP 202 and an opaque `msg_<ULID>` message ID after durable acceptance. Provider calls, retries, receipt processing, and recipient delivery happen later. No public latency or availability SLA is implied.
+<Callout type="info" title="Acceptance is not delivery · Current qualification scope">
+  A successful send returns HTTP `202` and an opaque `msg_<ULID>` message ID after durable acceptance; provider calls, retries, and receipt processing happen asynchronously. Qualification targets one regional deployment with mock providers on ARM64, which does not establish AMD64 parity, active-active multi-region failover, or a public SLA.
 </Callout>
 
 ## Fast-Path Ingestion
@@ -44,7 +44,7 @@ Before the first release, the repository edits canonical `CREATE` definitions in
 
 ## Zero-Trust Encryption
 
-`PayloadEncryptionManager` uses AES-256-GCM, HKDF derivation, random IVs, authenticated ciphertext, key versioning, and a pluggable key-provider boundary. Provider credentials use separate encrypted storage. Production requires an operator-supplied payload key.
+`PayloadEncryptionManager` uses AES-256-GCM, HKDF derivation, random IVs, authenticated ciphertext, key versioning, and a pluggable key-provider boundary. Sensitive recipient handles and message content sit inside `_encryptedEnvelope`, while non-sensitive masked identifiers stay outside so operators can inspect records and trace failures without exposing raw PII. Provider credentials use separate encrypted storage, and production requires an operator-supplied payload key.
 
 When replaying failed messages with mutations (`POST /v1/dlq/replay-mutated`), `DlqService` automatically re-encrypts the updated `recipients`, `channels`, and `cascade` envelope before updating the message and enqueueing outbox work.
 
@@ -52,7 +52,7 @@ Authorized APIs and workers decrypt data when needed; plaintext is not confined 
 
 ## Fairness Scheduler
 
-The repository includes priority queues and a Deficit Round Robin (DRR) scheduler with configurable tenant weights using $O(1)$ head-pointer dequeues. Scheduler tests exercise fairness under defined workloads without guaranteeing universal delivery deadlines when capacity or providers vary.
+The repository includes priority queues and a Deficit Round Robin (DRR) scheduler with configurable tenant weights using `O(1)` head-pointer dequeues. Scheduler tests exercise fairness under defined workloads without guaranteeing universal delivery deadlines when capacity or providers vary.
 
 Near-term execution within 30 minutes (`BULLMQ_SCHEDULING_HORIZON_SECONDS=1800`) uses BullMQ. Longer schedules remain in PostgreSQL until promoted by the scheduler worker.
 

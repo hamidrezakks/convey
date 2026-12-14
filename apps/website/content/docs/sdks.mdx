@@ -3,9 +3,15 @@ title: Client Libraries & SDKs
 description: Repository SDKs for TypeScript, Python, and Go with verified send examples and current limitations.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+
 # Client Libraries & SDKs
 
-Convey includes TypeScript/JavaScript, Python, and Go SDK source packages. The project is pre-release; package manifests and environment preset URLs do not establish a published release or hosted service. Use a local package or a release artifact you have validated, and point the client at your own deployment.
+Convey includes native TypeScript/JavaScript, Python, and Go client packages in the monorepo with typed send ergonomics, retries, W3C tracing headers, and HMAC webhook verification helpers.
+
+<Callout type="info" title="Pre-release distribution · Local checkout packages">
+  SDK packages are currently distributed directly from the repository (`packages/sdk`, `packages/sdk-py`, `packages/sdk-go`) rather than published npm/PyPI releases or a hosted endpoint. Point your client at your own Convey deployment.
+</Callout>
 
 | Language | Repository package | Declared runtime |
 | :--- | :--- | :--- |
@@ -122,10 +128,8 @@ func main() {
 }
 ```
 
-## Current integration limits
+## Operational notes & SDK parity
 
-Use a team authorized by your key; setting `teamId` or `team_id` does not grant access. Retain an explicit idempotency key for an application-level retry of the same send. Acceptance is not delivery.
+Use a team authorized by your key; setting `teamId` or `team_id` on the client does not widen credential scope. Retain an explicit idempotency key for application-level retries of the same send—`202 Accepted` confirms durable acceptance, not provider delivery.
 
-Some SDK status, trace, batch, and webhook event types still differ from current server responses. Bulk SDK normalization also does not retain all per-item REST error information. Use the [REST reference](/docs/api-reference) for wire shapes and inspect raw bulk outcomes when partial failures matter. Avoid relying on lifecycle polling or typed framework event routing until that contract is qualified for your SDK version.
-
-For customer callbacks, follow the [webhook verification example](/docs/webhooks). It verifies the exact body and reads the server's `event`, `timestamp`, and `data` envelope.
+Some SDK status, trace, batch, and webhook event types still trail recent server wire additions, and bulk SDK normalization omits per-item REST error details. Inspect raw REST payloads via the [API reference](/docs/api-reference) when partial bulk errors matter, and follow the [webhook verification examples](/docs/webhooks) to verify exact request bytes against the `{ event, timestamp, data }` wire envelope.

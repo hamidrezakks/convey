@@ -30,7 +30,7 @@ const WATERFALL_SPANS: WaterfallSpan[] = [
   "spanId": "spn_1",
   "name": "idempotency.reserve",
   "store": "dragonfly-redis",
-  "key": "idemp:orders:prod:order-482-confirm",
+  "key": "idemp:billing:prod:inv-2026-0891",
   "ownerTokenProtected": true,
   "durationMs": 0.06
 }`,
@@ -61,7 +61,7 @@ const WATERFALL_SPANS: WaterfallSpan[] = [
   "spanId": "spn_3",
   "name": "pg.outbox_commit",
   "httpStatus": 202,
-  "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "messageId": "msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2",
   "outboxShard": 7,
   "durationMs": 4.2
 }`,
@@ -93,7 +93,7 @@ const WATERFALL_SPANS: WaterfallSpan[] = [
   "name": "provider.resend_dispatch",
   "providerId": "resend",
   "circuitState": "CLOSED",
-  "opaquePublicIdExposed": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "opaquePublicIdExposed": "msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2",
   "durationMs": 142.0
 }`,
   },
@@ -124,11 +124,11 @@ export function ConsoleShowcaseSection() {
 
   const dlqRequestJson = JSON.stringify(
     {
-      messageIds: ['msg_01J0N7C0W7X2R6S8V9Q9B1E4G3'],
+      messageIds: ['msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2'],
       dryRun: dryRunMode,
       mutations: {
-        recipients: { email: 'alice@gmail.com' },
-        metadata: { remediationReason: 'Corrected domain typo' },
+        recipients: { email: 'finance@acme-corp.com' },
+        metadata: { remediationReason: 'Corrected customer billing domain typo' },
       },
     },
     null,
@@ -139,7 +139,7 @@ export function ConsoleShowcaseSection() {
     ? `{
   "dryRun": true,
   "dryRunResults": [{
-    "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+    "messageId": "msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2",
     "wouldReplay": true,
     "reencryptedEnvelope": false
   }]
@@ -148,7 +148,7 @@ export function ConsoleShowcaseSection() {
   "dryRun": false,
   "replayedCount": 1,
   "results": [{
-    "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+    "messageId": "msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2",
     "state": "queued",
     "reencryptedEnvelope": "AES-256-GCM (v2)"
   }]
@@ -199,6 +199,9 @@ export function ConsoleShowcaseSection() {
                 <Lock className="w-3 h-3 text-emerald-600" aria-hidden="true" />
                 <span>convey.internal/console</span>
               </div>
+              <Badge variant="outline" size="sm" className="text-[10px] font-mono">
+                Interactive preview
+              </Badge>
             </div>
 
             <div role="tablist" aria-label="Console preview views" className="flex flex-wrap items-center gap-1.5">
@@ -238,9 +241,9 @@ export function ConsoleShowcaseSection() {
               <div className="lg:col-span-7 p-4 sm:p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-zinc-200">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-100">
                   <div>
-                    <div className="text-xs font-mono font-semibold text-zinc-950">msg_01J0N7C0W7X2R6S8V9Q9B1E4G3</div>
+                    <div className="text-xs font-mono font-semibold text-zinc-950">msg_01J0N8B4Q2K9V7W3X5M1R6T8Z2</div>
                     <div className="text-[11px] text-zinc-500">
-                      GET /v1/messages/:id/trace · Click any span to inspect telemetry
+                      Billing Invoice #INV-2026-0891 · GET /v1/messages/:id/trace · Click any span
                     </div>
                   </div>
                   <Badge variant="success" size="sm" className="font-mono">
@@ -331,13 +334,13 @@ export function ConsoleShowcaseSection() {
                     <div className="text-[10px] uppercase tracking-wider text-rose-600 font-semibold mb-1">
                       Original Failed Envelope
                     </div>
-                    <div>- recipients.email: &quot;alice@gmial.com&quot;</div>
+                    <div>- recipients.email: &quot;finance@acme-corp.cmo&quot;</div>
                   </div>
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
                     <div className="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold mb-1">
                       Mutated Payload (AES-256-GCM Re-Encrypted)
                     </div>
-                    <div>+ recipients.email: &quot;alice@gmail.com&quot;</div>
+                    <div>+ recipients.email: &quot;finance@acme-corp.com&quot;</div>
                   </div>
                 </div>
 
@@ -370,10 +373,10 @@ export function ConsoleShowcaseSection() {
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-100">
                 <div>
                   <div className="text-sm font-bold text-zinc-950 font-display">
-                    Readiness-Gated Providers &amp; Circuit Breakers
+                    Circuit Breakers &amp; Readiness State
                   </div>
                   <div className="text-xs text-zinc-500">
-                    Stepped half-open recovery ramps with automatic failover &amp; strict adapter certification gates
+                    Stepped half-open recovery ramps with automatic failover across active transports
                   </div>
                 </div>
                 <Link href="/docs/providers" className="text-xs font-semibold text-blue-600 hover:underline">
@@ -425,14 +428,14 @@ export function ConsoleShowcaseSection() {
 
                 <div className="p-4 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-zinc-700">20 Incomplete Native</span>
+                    <span className="font-bold text-sm text-zinc-700">Unverified Adapters</span>
                     <Badge variant="outline" size="sm">
                       GATED OFF
                     </Badge>
                   </div>
                   <div className="text-xs text-zinc-500">Disabled cohort</div>
                   <div className="text-[11px] font-mono text-zinc-500 pt-1 border-t border-zinc-200">
-                    Blocked until certified
+                    Requires provider certification
                   </div>
                 </div>
               </div>
