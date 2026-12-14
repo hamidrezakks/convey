@@ -1,65 +1,788 @@
 ---
-title: Integration Examples
-description: Verified TypeScript send and raw REST status examples, with links to SDK examples and operational contracts.
+title: Core Examples (4 Languages)
+description: Copy-paste cURL, TypeScript, Python, and Go examples for Go Gateway dispatch, idempotent OTPs, email templates, bulk sends, and delivery traces.
 ---
 
-# Integration Examples
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
-Use these examples with a configured local or self-hosted server. Set `CONVEY_API_KEY` to an authorized credential and choose its team. The [SDK guide](/docs/sdks) explains local package setup; Convey has not yet had its first release.
+# Core Examples
 
-## Send an SMS from TypeScript
+Every example below matches the current Hono + Zod v4 wire schema and repository SDKs across **cURL**, **TypeScript**, **Python**, and **Go**. Set `CONVEY_API_KEY` to an authorized key whose team matches the `team` field (`orders` in these snippets). See [SDKs](/docs/sdks) for local package setup.
 
+<Callout type="info" title="What next?">
+  Looking for specific channel payloads (Email, SMS, WhatsApp, FCM, APNs, Slack, Telegram)? See [All 7 Channel Payloads](/docs/channel-examples). For fallbacks, cascades, scheduling, batches, DLQ replays, and provider registration, see the [Integration Cookbook](/docs/cookbook).
+</Callout>
+
+## Send by userId (Go Gateway)
+
+Omit recipient addresses and pass `userId`. The stateless Go Gateway resolves addresses from your customer service in batched `100 → 1` lookups before forwarding to Convey. Start the zero-dependency simulator with `bun run mock:gateway` to run this immediately.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST "${GATEWAY_URL:-http://localhost:8080}/v1/messages" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "userId": "alice",
+    "idempotencyKey": "order-482-gateway",
+    "category": "transactional",
+    "country": "US",
+    "channels": [
+      { "channel": "email", "content": { "subject": "Order #482 confirmed", "text": "Your order #482 is ready." } },
+      { "channel": "sms",   "content": { "text": "Your order #482 is ready." } }
+    ]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
 ```typescript
-import { Channel, Convey, MessagePriority } from '@convey/sdk';
+const gatewayUrl = process.env.GATEWAY_URL ?? 'http://localhost:8080';
+
+const res = await fetch(`${gatewayUrl}/v1/messages`, {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    userId: 'alice',
+    idempotencyKey: 'order-482-gateway',
+    category: 'transactional',
+    country: 'US',
+    channels: [
+      { channel: 'email', content: { subject: 'Order #482 confirmed', text: 'Your order #482 is ready.' } },
+      { channel: 'sms', content: { text: 'Your order #482 is ready.' } },
+    ],
+  }),
+});
+
+console.log(res.status, await res.json());
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+gateway_url = os.environ.get("GATEWAY_URL", "http://localhost:8080")
+res = requests.post(
+    f"{gateway_url}/v1/messages",
+    headers={"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"},
+    json={
+        "userId": "alice",
+        "idempotencyKey": "order-482-gateway",
+        "category": "transactional",
+        "country": "US",
+        "channels": [
+            {"channel": "email", "content": {"subject": "Order #482 confirmed", "text": "Your order #482 is ready."}},
+            {"channel": "sms", "content": {"text": "Your order #482 is ready."}},
+        ],
+    },
+    timeout=15,
+)
+print(res.status_code, res.json())
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	gatewayURL := os.Getenv("GATEWAY_URL")
+	if gatewayURL == "" {
+		gatewayURL = "http://localhost:8080"
+	}
+	payload := []byte(`{
+		"userId": "alice",
+		"idempotencyKey": "order-482-gateway",
+		"category": "transactional",
+		"country": "US",
+		"channels": [
+			{"channel": "email", "content": {"subject": "Order #482 confirmed", "text": "Your order #482 is ready."}},
+			{"channel": "sms", "content": {"text": "Your order #482 is ready."}}
+		]
+	}`)
+	req, _ := http.NewRequest("POST", gatewayURL+"/v1/messages", bytes.NewReader(payload))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("CONVEY_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(body))
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `202 Accepted` response:**
+
+```json
+{
+  "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "state": "accepted",
+  "createdAt": "2026-10-10T09:00:00.000Z"
+}
+```
+
+Also see runnable scripts at [`apps/gateway/examples/send.ts`](https://github.com/hamidrezakks/convey/blob/main/apps/gateway/examples/send.ts) and [`apps/gateway/examples/customer-service.ts`](https://github.com/hamidrezakks/convey/blob/main/apps/gateway/examples/customer-service.ts).
+
+---
+
+## Idempotent Critical OTP
+
+Reuse the same `idempotencyKey` and payload across network retries within the 24-hour default retention window—Convey replays the saved `202` acceptance. Sending a **different** payload with the same `idempotencyKey` returns `409 IDEMPOTENCY_CONFLICT` so callers catch accidental key reuse immediately.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -i -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "otp-challenge-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "SECURITY",
+    "country": "US",
+    "priority": "critical",
+    "recipients": { "phone": "+14155552671" },
+    "channels": [{
+      "channel": "sms",
+      "content": { "text": "Your Convey verification code is 849201." }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, ConveyConflictError, MessagePriority } from '@convey/sdk';
 
 const client = new Convey({
   apiKey: process.env.CONVEY_API_KEY!,
   baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
-  teamId: 'payments',
+  teamId: 'orders',
 });
 
+try {
+  const accepted = await client.messages.send({
+    channel: Channel.SMS,
+    recipient: '+14155552671',
+    userId: 'customer-482',
+    team: 'orders',
+    category: 'SECURITY',
+    country: 'US',
+    priority: MessagePriority.CRITICAL,
+    idempotencyKey: 'otp-challenge-482',
+    content: { body: 'Your Convey verification code is 849201.' },
+  });
+  console.log(accepted.messageId, accepted.state);
+} catch (err) {
+  if (err instanceof ConveyConflictError) {
+    console.error('Idempotency key reused with a mismatched payload:', err.message);
+  }
+  throw err;
+}
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+from convey.errors import ConveyConflictError
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+try:
+    accepted = client.messages.send(
+        channel=Channel.SMS,
+        recipient="+14155552671",
+        user_id="customer-482",
+        team="orders",
+        category="SECURITY",
+        country="US",
+        priority=MessagePriority.CRITICAL,
+        idempotency_key="otp-challenge-482",
+        content={"body": "Your Convey verification code is 849201."},
+    )
+    print(accepted.message_id, accepted.state)
+except ConveyConflictError as exc:
+    print("409 IDEMPOTENCY_CONFLICT:", exc)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	accepted, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		Channel:        convey.ChannelSMS,
+		Recipient:      "+14155552671",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "SECURITY",
+		Country:        "US",
+		Priority:       convey.PriorityCritical,
+		IdempotencyKey: "otp-challenge-482",
+		Content:        &convey.MessageContent{Body: "Your Convey verification code is 849201."},
+	})
+	if err != nil {
+		var conflict *convey.ConflictError
+		if errors.As(err, &conflict) {
+			fmt.Println("409 IDEMPOTENCY_CONFLICT:", conflict.Message)
+			return
+		}
+		panic(err)
+	}
+	fmt.Println(accepted.MessageID, accepted.State)
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `409 Conflict` body on key reuse with a mismatched payload:**
+
+```json
+{
+  "error": {
+    "code": "IDEMPOTENCY_CONFLICT",
+    "message": "Idempotency key already used with a different request payload"
+  }
+}
+```
+
+---
+
+## Transactional Email & Template Preview
+
+Preview inline templates via `POST /v1/messages/templates/preview` before sending HTML + plain-text email through `POST /v1/messages`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. Preview rendered template output
+curl -X POST http://localhost:3000/v1/messages/templates/preview \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "template": {
+      "subject": "Order #{{orderId}} confirmed",
+      "html": "<p>Hi {{name}}, order <strong>#{{orderId}}</strong> is confirmed.</p>",
+      "text": "Hi {{name}}, order #{{orderId}} is confirmed."
+    },
+    "variables": { "name": "Alice", "orderId": "482" }
+  }'
+
+# 2. Send transactional email
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "order-482-email",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "email": "alice@example.com" },
+    "channels": [{
+      "channel": "email",
+      "content": {
+        "subject": "Order #482 confirmed",
+        "html": "<p>Hi Alice, order <strong>#482</strong> is confirmed.</p>",
+        "text": "Hi Alice, order #482 is confirmed."
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+const client = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl,
+  teamId: 'orders',
+});
+
+// 1. Preview inline template
+const previewRes = await fetch(`${baseUrl}/v1/messages/templates/preview`, {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    template: {
+      subject: 'Order #{{orderId}} confirmed',
+      html: '<p>Hi {{name}}, order <strong>#{{orderId}}</strong> is confirmed.</p>',
+      text: 'Hi {{name}}, order #{{orderId}} is confirmed.',
+    },
+    variables: { name: 'Alice', orderId: '482' },
+  }),
+});
+const preview = await previewRes.json();
+
+// 2. Dispatch email
 const accepted = await client.messages.send({
-  channel: Channel.SMS,
-  recipient: '+14155552671',
-  content: { body: 'Your order 10928 is confirmed.' },
+  channel: Channel.EMAIL,
+  recipient: 'alice@example.com',
+  userId: 'customer-482',
+  team: 'orders',
   priority: MessagePriority.HIGH,
-  userId: 'customer-42',
-  team: 'payments',
-  category: 'transactional',
-  country: 'US',
-  idempotencyKey: 'order-10928-sms',
+  idempotencyKey: 'order-482-email',
+  content: {
+    subject: preview.subject ?? 'Order #482 confirmed',
+    body: preview.html ?? '<p>Hi Alice, order #482 is confirmed.</p>',
+  },
 });
-
 console.log(accepted.messageId, accepted.state);
 ```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+from convey import Channel, Convey, MessagePriority
 
-The SDK converts this ergonomic request to `recipients.phone` and an SMS channel with `content.text`. Use a stable key tied to the logical send. The accepted message ID is an opaque `msg_` identifier; acceptance does not establish delivery.
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+api_key = os.environ["CONVEY_API_KEY"]
 
-## Inspect the raw delivery state
+preview = requests.post(
+    f"{base_url}/v1/messages/templates/preview",
+    headers={"Authorization": f"Bearer {api_key}"},
+    json={
+        "template": {
+            "subject": "Order #{{orderId}} confirmed",
+            "html": "<p>Hi {{name}}, order <strong>#{{orderId}}</strong> is confirmed.</p>",
+            "text": "Hi {{name}}, order #{{orderId}} is confirmed.",
+        },
+        "variables": {"name": "Alice", "orderId": "482"},
+    },
+    timeout=10,
+).json()
 
-The server returns `state` and per-channel summaries. This example reads that response directly, avoiding current SDK status type differences:
+client = Convey(api_key=api_key, base_url=base_url, team_id="orders")
+accepted = client.messages.send(
+    channel=Channel.EMAIL,
+    recipient="alice@example.com",
+    user_id="customer-482",
+    team="orders",
+    priority=MessagePriority.HIGH,
+    idempotency_key="order-482-email",
+    content={
+        "subject": preview.get("subject", "Order #482 confirmed"),
+        "html": preview.get("html", "<p>Hi Alice, order #482 is confirmed.</p>"),
+        "text": preview.get("text", "Hi Alice, order #482 is confirmed."),
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
 
-```typescript
-const response = await fetch(
-  `${client.baseUrl}/v1/messages/${encodeURIComponent(accepted.messageId)}?include=timeline`,
-  { headers: { Authorization: `Bearer ${process.env.CONVEY_API_KEY!}` } },
-);
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
 
-if (!response.ok) {
-  throw new Error(`Status lookup failed: ${response.status}`);
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	baseURL := "http://localhost:3000"
+	apiKey := os.Getenv("CONVEY_API_KEY")
+
+	// 1. Preview template
+	previewReqBody := []byte(`{
+		"template": {
+			"subject": "Order #{{orderId}} confirmed",
+			"html": "<p>Hi {{name}}, order <strong>#{{orderId}}</strong> is confirmed.</p>",
+			"text": "Hi {{name}}, order #{{orderId}} is confirmed."
+		},
+		"variables": {"name": "Alice", "orderId": "482"}
+	}`)
+	req, _ := http.NewRequest("POST", baseURL+"/v1/messages/templates/preview", bytes.NewReader(previewReqBody))
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+
+	var preview struct {
+		Subject string `json:"subject"`
+		HTML    string `json:"html"`
+		Text    string `json:"text"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&preview)
+
+	// 2. Dispatch email
+	client := convey.NewClient(apiKey, convey.WithBaseURL(baseURL), convey.WithTeamID("orders"))
+	accepted, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		Channel:        convey.ChannelEmail,
+		Recipient:      "alice@example.com",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Priority:       convey.PriorityHigh,
+		IdempotencyKey: "order-482-email",
+		Content:        &convey.MessageContent{Subject: preview.Subject, HTML: preview.HTML, Text: preview.Text},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(accepted.MessageID, accepted.State)
 }
+```
+  </Tab>
+</Tabs>
 
-const status = await response.json();
-console.log(status.state, status.channels, status.timeline);
+---
+
+## Bulk Dispatch
+
+Submit up to **500** complete messages per call to `POST /v1/messages/bulk`. Inspect every item in `items[]` because partial validation failures or idempotency conflicts report per item (`statusCode` + `body`) without rejecting valid siblings.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages/bulk \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "messages": [
+      {
+        "idempotencyKey": "digest-2026-10-one",
+        "userId": "user-1",
+        "team": "orders",
+        "category": "marketing",
+        "country": "US",
+        "priority": "marketing",
+        "recipients": { "email": "one@example.test" },
+        "channels": [{ "channel": "email", "content": { "subject": "Weekly Digest", "text": "Latest summary." } }]
+      },
+      {
+        "idempotencyKey": "digest-2026-10-two",
+        "userId": "user-2",
+        "team": "orders",
+        "category": "marketing",
+        "country": "US",
+        "priority": "marketing",
+        "recipients": { "email": "two@example.test" },
+        "channels": [{ "channel": "email", "content": { "subject": "Weekly Digest", "text": "Latest summary." } }]
+      }
+    ]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+
+const response = await fetch(`${baseUrl}/v1/messages/bulk`, {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    messages: [
+      {
+        idempotencyKey: 'digest-2026-10-one',
+        userId: 'user-1',
+        team: 'orders',
+        category: 'marketing',
+        country: 'US',
+        priority: 'marketing',
+        recipients: { email: 'one@example.test' },
+        channels: [{ channel: 'email', content: { subject: 'Weekly Digest', text: 'Latest summary.' } }],
+      },
+      {
+        idempotencyKey: 'digest-2026-10-two',
+        userId: 'user-2',
+        team: 'orders',
+        category: 'marketing',
+        country: 'US',
+        priority: 'marketing',
+        recipients: { email: 'two@example.test' },
+        channels: [{ channel: 'email', content: { subject: 'Weekly Digest', text: 'Latest summary.' } }],
+      },
+    ],
+  }),
+});
+
+const bulk = (await response.json()) as {
+  total: number;
+  items: Array<{ index: number; statusCode: number; body: Record<string, unknown> }>;
+};
+
+for (const item of bulk.items) {
+  if (item.statusCode !== 202) {
+    console.error(`Item ${item.index} rejected (${item.statusCode}):`, item.body);
+  }
+}
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+res = requests.post(
+    f"{base_url}/v1/messages/bulk",
+    headers={"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"},
+    json={
+        "messages": [
+            {
+                "idempotencyKey": "digest-2026-10-one",
+                "userId": "user-1",
+                "team": "orders",
+                "category": "marketing",
+                "country": "US",
+                "priority": "marketing",
+                "recipients": {"email": "one@example.test"},
+                "channels": [{"channel": "email", "content": {"subject": "Weekly Digest", "text": "Latest summary."}}],
+            },
+            {
+                "idempotencyKey": "digest-2026-10-two",
+                "userId": "user-2",
+                "team": "orders",
+                "category": "marketing",
+                "country": "US",
+                "priority": "marketing",
+                "recipients": {"email": "two@example.test"},
+                "channels": [{"channel": "email", "content": {"subject": "Weekly Digest", "text": "Latest summary."}}],
+            },
+        ]
+    },
+    timeout=15,
+)
+bulk = res.json()
+for item in bulk["items"]:
+    if item["statusCode"] != 202:
+        print(f"Item {item['index']} failed ({item['statusCode']}):", item["body"])
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+)
+
+func main() {
+	payload := []byte(`{
+		"messages": [
+			{"idempotencyKey":"digest-2026-10-one","userId":"user-1","team":"orders","category":"marketing","country":"US","priority":"marketing","recipients":{"email":"one@example.test"},"channels":[{"channel":"email","content":{"subject":"Weekly Digest","text":"Latest summary."}}]},
+			{"idempotencyKey":"digest-2026-10-two","userId":"user-2","team":"orders","category":"marketing","country":"US","priority":"marketing","recipients":{"email":"two@example.test"},"channels":[{"channel":"email","content":{"subject":"Weekly Digest","text":"Latest summary."}}]}
+		]
+	}`)
+	req, _ := http.NewRequest("POST", "http://localhost:3000/v1/messages/bulk", bytes.NewReader(payload))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("CONVEY_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+
+	var bulk struct {
+		Total int `json:"total"`
+		Items []struct {
+			Index      int                    `json:"index"`
+			StatusCode int                    `json:"statusCode"`
+			Body       map[string]interface{} `json:"body"`
+		} `json:"items"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&bulk)
+	for _, item := range bulk.Items {
+		if item.StatusCode != 202 {
+			fmt.Printf("Item %d failed (%d): %v\n", item.Index, item.StatusCode, item.Body)
+		}
+	}
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `202 Accepted` envelope:**
+
+```json
+{
+  "total": 2,
+  "items": [
+    {
+      "index": 0,
+      "statusCode": 202,
+      "body": { "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3", "state": "accepted", "createdAt": "2026-10-10T09:00:00.000Z" }
+    },
+    {
+      "index": 1,
+      "statusCode": 202,
+      "body": { "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G4", "state": "accepted", "createdAt": "2026-10-10T09:00:00.000Z" }
+    }
+  ]
+}
 ```
 
-For sandbox messages, use the same sandbox-scoped key or include `X-Convey-Sandbox: true` in the lookup headers. The standalone timeline route is `/v1/messages/:messageId/timeline`; the trace route is `/v1/messages/:messageId/trace`.
+---
 
-## More repository examples
+## Inspect Delivery State, Timeline & Trace
 
-- [TypeScript SDK examples](https://github.com/hamidrezakks/convey/tree/a2daf909f9deb825a29cb571bf18b9c3efd94008/packages/sdk/examples): SDK usage samples; check their response assumptions against the current REST reference.
-- [Python SDK source](https://github.com/hamidrezakks/convey/tree/a2daf909f9deb825a29cb571bf18b9c3efd94008/packages/sdk-py/convey): synchronous and asynchronous resource implementations.
-- [Go SDK source](https://github.com/hamidrezakks/convey/tree/a2daf909f9deb825a29cb571bf18b9c3efd94008/packages/sdk-go): client options and typed resource methods.
-- [Cookbook](/docs/cookbook): scheduling, fallback rules, raw bulk results, and DLQ replay.
-- [Webhooks](/docs/webhooks): the current signed envelope and raw-body verification.
-- [V1 qualification](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/operations/v1-qualification.md): qualification scope and evidence, including remaining release requirements.
+Query aggregate `state`, chronological timeline events, or the full APM waterfall trace by opaque `msg_<ULID>`. For sandbox messages, use a sandbox-scoped key or pass `X-Convey-Sandbox: true`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+MESSAGE_ID="msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"
+
+# Aggregate state + timeline events
+curl -H "Authorization: Bearer $CONVEY_API_KEY" \
+  "http://localhost:3000/v1/messages/$MESSAGE_ID?include=timeline"
+
+# Dedicated timeline and trace endpoints
+curl -H "Authorization: Bearer $CONVEY_API_KEY" \
+  "http://localhost:3000/v1/messages/$MESSAGE_ID/timeline"
+
+curl -H "Authorization: Bearer $CONVEY_API_KEY" \
+  "http://localhost:3000/v1/messages/$MESSAGE_ID/trace"
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+const messageId = 'msg_01J0N7C0W7X2R6S8V9Q9B1E4G3';
+const headers = { Authorization: `Bearer ${process.env.CONVEY_API_KEY!}` };
+
+const [statusRes, traceRes] = await Promise.all([
+  fetch(`${baseUrl}/v1/messages/${encodeURIComponent(messageId)}?include=timeline`, { headers }),
+  fetch(`${baseUrl}/v1/messages/${encodeURIComponent(messageId)}/trace`, { headers }),
+]);
+
+const status = await statusRes.json();
+const trace = await traceRes.json();
+console.log(status.state, status.timeline, trace.waterfall);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+message_id = "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+status = requests.get(f"{base_url}/v1/messages/{message_id}?include=timeline", headers=headers, timeout=10).json()
+trace = requests.get(f"{base_url}/v1/messages/{message_id}/trace", headers=headers, timeout=10).json()
+
+print(status["state"], status.get("timeline"), trace.get("waterfall"))
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	messageID := "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"
+	apiKey := os.Getenv("CONVEY_API_KEY")
+
+	for _, path := range []string{
+		"/v1/messages/" + messageID + "?include=timeline",
+		"/v1/messages/" + messageID + "/trace",
+	} {
+		req, _ := http.NewRequest("GET", "http://localhost:3000"+path, nil)
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			panic(err)
+		}
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		fmt.Println(path, string(out))
+	}
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected trace response shape:**
+
+```json
+{
+  "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "state": "delivered",
+  "team": "orders",
+  "category": "transactional",
+  "totalDurationMs": 184,
+  "summary": {
+    "ingestedAt": "2026-10-10T09:00:00.000Z",
+    "deliveredAt": "2026-10-10T09:00:00.184Z",
+    "chosenProvider": "resend",
+    "attemptsCount": 1
+  },
+  "waterfall": [
+    { "spanId": "spn_1", "name": "idempotency.reserve", "status": "OK", "startOffsetMs": 0, "durationMs": 2 },
+    { "spanId": "spn_2", "name": "provider.dispatch", "status": "OK", "startOffsetMs": 14, "durationMs": 170 }
+  ]
+}
+```
+
+## More Repository References
+
+- [TypeScript SDK runnable examples](https://github.com/hamidrezakks/convey/tree/main/packages/sdk/examples)
+- [Python SDK source](https://github.com/hamidrezakks/convey/tree/main/packages/sdk-py/convey)
+- [Go SDK source](https://github.com/hamidrezakks/convey/tree/main/packages/sdk-go)
+- [All 7 Channel Payloads](/docs/channel-examples)
+- [Integration Cookbook](/docs/cookbook)
+- [Plugins Examples (Inbox & Preferences)](/docs/plugins-examples)

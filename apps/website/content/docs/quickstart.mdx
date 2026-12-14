@@ -1,11 +1,17 @@
 ---
 title: Quickstart & Installation
-description: Run Convey locally, provision an authenticated team credential, and accept your first message.
+description: Try the 30-second zero-dependency gateway simulator, or start Convey locally with PostgreSQL 18, Redis, and scoped API credentials.
 ---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout type="info" title="30-second zero-dependency tryout">
+  Test the message contract immediately before starting PostgreSQL or Redis: run `bun run mock:gateway` from the repository root, then run `bun apps/gateway/examples/send.ts` against the printed URL with `CONVEY_API_KEY=demo-key`.
+</Callout>
 
 ## Prerequisites
 
-Use Bun `1.4.5` (the repository's `.bun-version`), PostgreSQL 18, and a Redis-compatible service such as DragonflyDB. Docker Compose is optional. Convey is pre-release: initialize a fresh disposable database and queue namespace when the canonical schema or persisted queue format changes.
+Use Bun `1.4.5` (pinned in `.bun-version`), PostgreSQL 18, and a Redis-compatible service such as DragonflyDB. Docker Compose is optional. Convey is pre-release: initialize a fresh disposable database and queue namespace whenever the canonical schema or persisted queue format changes.
 
 ## Start the API locally
 
@@ -16,7 +22,7 @@ bun install --frozen-lockfile
 cp .env.example .env
 ```
 
-Set `DATABASE_URL` and `REDIS_URL` in `.env` to your running services. `POSTGRES_DB`, when set, overrides the database path in `DATABASE_URL`. The example includes legacy mock provider values; current adapters use explicit database-backed provider configuration rather than automatically reading those variables. Configure a provider through the console or administration API for real delivery.
+Set `DATABASE_URL` and `REDIS_URL` in `.env` to your running services (`POSTGRES_DB`, when set, overrides the database path in `DATABASE_URL`). Provider credentials are managed via the operator console or platform admin API rather than legacy `.env.example` placeholders.
 
 ```bash
 bun run db:check
@@ -24,7 +30,7 @@ bun run db:migrate
 bun run dev:server
 ```
 
-The API and background workers start together. There is no separate worker command. Confirm the listener and bootstrap state:
+`dev:server` runs HTTP ingestion and background workers together by default (for multi-node deployments, set `CONVEY_ROLE=api` or `worker`; see [deployment](/docs/deployment)). Verify readiness:
 
 ```bash
 curl --fail http://localhost:3000/health/liveness
@@ -33,29 +39,32 @@ curl --fail http://localhost:3000/health/readiness
 
 ## Provision a team credential
 
-Authentication is enabled by default. Through your database administration tool, create an active tenant in the initialized database. For a disposable local setup:
+Authentication is enabled by default. Create an active tenant in your initialized local database:
 
 ```sql
 INSERT INTO tenants (id, name, status)
 VALUES ('local-tenant', 'Local development', 'active');
 ```
 
-In another terminal at the repository root, create a tenant credential:
+Then issue a team-scoped application key from another terminal at the repository root:
 
 ```bash
 bun apps/server/scripts/create-api-key.ts local-tenant local-team application DEVELOPER tenant production
 ```
 
-The database trigger registers `local-team` to `local-tenant`. Teams are globally unique across tenants; choose a new team name if it already belongs to another tenant. The command prints an `sk_live_` secret once and stores only its hash. Keep the secret outside source control and set `CONVEY_API_KEY` in your terminal to the printed value.
+The insertion trigger registers `local-team` to `local-tenant` and prevents duplicate team ownership across tenants. The CLI prints an `sk_live_` secret once and stores only its hash—export it as `CONVEY_API_KEY` in your shell and keep it out of source control.
 
-The final argument selects the credential's environment. Use `sandbox` to create an `sk_test_` key; sandbox-only keys use `/v1/sandbox` APIs. The `production` argument above creates a credential for the regular API even when the local server uses `NODE_ENV=development`.
+Passing `sandbox` as the final argument creates an `sk_test_` sandbox key restricted to `/v1/sandbox` routes; `production` creates a standard API credential even when running locally with `NODE_ENV=development`.
 
 ## Accept your first message
 
-Configure an implemented provider for delivery using the operator console or the platform administration API. Review [providers](/docs/providers) before choosing an integration. Acceptance records a message; it does not confirm delivery.
+Configure an implemented provider via the operator console or `POST /v1/admin/providers/register` (see [providers](/docs/providers) for readiness coverage). Acceptance records work durably (`202`) and dispatches asynchronously:
 
 ```bash
-curl --fail-with-body -X POST http://localhost:3000/v1/messages   -H "Authorization: Bearer $CONVEY_API_KEY"   -H 'Content-Type: application/json'   -d '{
+curl --fail-with-body -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
     "idempotencyKey": "quickstart-sms-001",
     "userId": "local-user",
     "team": "local-team",
@@ -69,7 +78,7 @@ curl --fail-with-body -X POST http://localhost:3000/v1/messages   -H "Authorizat
   }'
 ```
 
-Replace the sample phone with your test recipient before sending through a real provider. `team` must match the credential's team, and `idempotencyKey` belongs in the JSON body. A first acceptance returns `202` with this shape:
+`team` must match your credential's team, and `idempotencyKey` belongs in the JSON body. First acceptance returns `202 Accepted`:
 
 ```json
 {
@@ -79,17 +88,17 @@ Replace the sample phone with your test recipient before sending through a real 
 }
 ```
 
-Use the returned `messageId` to poll `GET /v1/messages/:messageId` with the same credential. SDK clients also need an explicit base URL and the matching team; see [SDKs](/docs/sdks). To send user IDs through recipient resolution, see the [Go gateway](/docs/gateway).
+Poll `GET /v1/messages/:messageId` with the same credential, explore the [4-language examples](/docs/examples), or resolve recipients automatically by `userId` with the [Go gateway](/docs/gateway).
 
 ## Start the operator console
 
-Create a separate platform credential for administration:
+Provision a separate privileged platform credential for console administration:
 
 ```bash
 bun apps/server/scripts/create-api-key.ts local-tenant local-team operator ORG_ADMIN platform production
 ```
 
-Run each service in its own terminal:
+Start the optional plugins server, React console, and documentation portal in separate terminals:
 
 ```bash
 bun run dev:plugins
@@ -97,18 +106,18 @@ bun run dev:web
 bun run dev:website
 ```
 
-Sign into the console with the platform key. The console keeps the key in tab memory and clears it on reload or sign-out. Platform credentials permit privileged administration; keep them out of client applications.
+Sign into the console (`http://localhost:5173`) with the platform key. It stays strictly in tab memory and clears on reload or sign-out—never embed platform credentials in client apps.
 
 | Service | Default local address | Check or purpose |
 | --- | --- | --- |
 | API | `http://localhost:3000` | `/health/liveness`, `/health/readiness`, `/health` |
-| OpenAPI UI | `http://localhost:3000/swagger` | API reference |
+| OpenAPI UI | `http://localhost:3000/swagger` | Interactive Scalar reference |
 | Operator console | `http://localhost:5173` | Platform-key sign-in |
-| Optional plugins | `http://localhost:3001` | `/health`; proxied by the console |
+| Optional plugins | `http://localhost:3001` | `/health`; proxied by console |
 | Documentation | `http://localhost:5174` | `bun run dev:website` |
 
 ## Docker evaluation
 
-The checked-in Compose stack builds local images and includes provider simulation, development credentials and exposed infrastructure ports. Follow [deployment](/docs/deployment) to set container-network connection URLs, secrets and authentication. It is an evaluation setup, and signed callback verification may reject unsigned simulator callbacks.
+The checked-in Compose stack builds local application images alongside provider simulation and development credentials. Follow [deployment](/docs/deployment) to configure container-network URLs, independent secrets, and TLS termination before non-local exposure.
 
-For an isolated non-production experiment only, `CONVEY_REQUIRE_AUTH=false` enables the development bypass. Production rejects this setting. Prefer the authenticated setup above.
+For an isolated non-production experiment only, `CONVEY_REQUIRE_AUTH=false` enables a development auth bypass (rejected in production).

@@ -1,6 +1,6 @@
 ---
 title: Introduction to Convey
-description: Self-hosted communication service, client SDKs, provider adapters, and an optional Go recipient gateway.
+description: One self-hosted communication API for Email, SMS, WhatsApp, Push, and Chat—with transactional PG 18 outbox durability, AES-256-GCM PII encryption, and an optional Go recipient gateway.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -8,52 +8,62 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 # Welcome to Convey
 
-**Convey** is a standalone communication service built with Bun, Hono, PostgreSQL 18, and BullMQ on a Redis-compatible store. It accepts messages durably, then processes delivery asynchronously through configured provider adapters. The repository also includes a web console, optional plugins, TypeScript/Python/Go SDKs, and an independent Go recipient gateway.
+**Convey** is a standalone, self-hosted communication service built with **Bun 1.4.5**, **Hono + Zod v4**, **PostgreSQL 18**, and **BullMQ** on a Redis-compatible store. Instead of gluing together fragile per-vendor queues or paying per-message SaaS markups, you own one durable API for Email, SMS, WhatsApp, Push, and Chat—complete with an operator console, optional inbox/preferences plugins, TypeScript/Python/Go SDKs, and an independent **Go Recipient Gateway**.
 
-<Callout type="info" title="Pre-release candidate">
-  Current qualification targets one regional deployment and uses mock providers. HTTP 202 means accepted work, not recipient delivery. Catalog entries and offline fixtures do not establish live-provider certification, a public SLA, geographic failover, or a compliance certification.
+<Callout type="info" title="Pre-release qualification posture">
+  Convey is pre-release (`v1` contracts are stabilized in [docs/operations/v1-contracts.md](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-contracts.md)). Current qualification targets a single regional deployment with mock providers and focused offline contract suites (`Resend` and `Twilio`); `HTTP 202` means durable outbox acceptance, not recipient delivery.
 </Callout>
 
 ## Core Building Blocks
 
 <Cards>
   <Card title="Durable Acceptance" href="/docs/architecture#fast-path-ingestion">
-    Scoped idempotency reservations and a PostgreSQL message/outbox transaction precede asynchronous dispatch.
+    Hono + Zod v4 validation, 1-RTT owner-token guarded idempotency reservations, and a single PostgreSQL 18 message/outbox transaction.
   </Card>
-  <Card title="Encrypted Payload Storage" href="/docs/architecture#zero-trust-encryption">
-    AES-256-GCM protects stored recipient handles and payloads. Operators own key management and recovery.
+  <Card title="Zero-Trust PII Encryption" href="/docs/architecture#zero-trust-encryption">
+    AES-256-GCM + HKDF envelope encryption at rest, masked PII metadata outside `_encryptedEnvelope`, and automatic re-encryption on mutated DLQ replays.
   </Card>
-  <Card title="Dispatch Scheduling" href="/docs/architecture#fairness-scheduler">
-    Workers combine priority, tenant scheduling, configured routing, and bounded retries.
+  <Card title="Sharded Outbox & Dispatch" href="/docs/architecture#fairness-scheduler">
+    16-shard Murmur32v3 outbox relay, parallel BullMQ `addBulk` webhooks, priority/DRR fairness, and independent `CONVEY_ROLE` API/worker scaling.
   </Card>
   <Card title="Go Recipient Gateway" href="/docs/gateway">
-    Send a userId to resolve missing delivery addresses from your customer service before forwarding to Convey.
+    Pass `userId` instead of raw handles to resolve missing addresses from your customer service in batched 100-user lookups before forwarding.
   </Card>
 </Cards>
 
-## Explore the Documentation
+## Examples & Documentation
 
 <Cards>
   <Card title="Quickstart" href="/docs/quickstart">
-    Start local services, prepare the database, and submit a message with a scoped key.
+    Run the 30-second zero-dependency gateway simulator or start local services and accept your first message.
   </Card>
-  <Card title="System Architecture" href="/docs/architecture">
-    Follow acceptance, outbox processing, encryption, scheduling, and provider outcomes.
+  <Card title="Core Examples (4 Languages)" href="/docs/examples">
+    Copy-paste cURL, TypeScript, Python, and Go snippets for Go Gateway, OTP idempotency, email templates, bulk 500, and traces.
+  </Card>
+  <Card title="All 7 Channel Payloads" href="/docs/channel-examples">
+    Complete wire & SDK examples for Email, SMS, WhatsApp, FCM, APNs, Slack, Telegram, and multi-channel fan-out.
+  </Card>
+  <Card title="Integration Cookbook" href="/docs/cookbook">
+    End-to-end workflows for fallback rules, cascades, scheduling, batches, mutated DLQ replay, sandbox, and provider registration.
+  </Card>
+  <Card title="Inbox & Preferences Plugins" href="/docs/plugins-examples">
+    Build in-app notification feeds, topic opt-ins, quiet hours, and RFC 8058 one-click email unsubscribes.
+  </Card>
+  <Card title="Signed Webhooks" href="/docs/webhooks">
+    Subscribe to customer delivery events and verify raw `X-Convey-Signature` HMAC-SHA256 bodies in TS, Express, FastAPI, and Go.
   </Card>
   <Card title="REST API Reference" href="/docs/api-reference">
-    Use the current wire request, response, authentication, and error contracts.
+    Canonical wire requests, acceptance responses, authentication scopes, bulk outcomes, and Scalar OpenAPI UI.
   </Card>
-  <Card title="Provider Readiness" href="/docs/providers">
-    Distinguish adapter declarations, contract fixtures, disabled adapters, and live qualification.
+  <Card title="Provider Catalog & Readiness" href="/docs/providers">
+    Distinguish adapter declarations, focused offline contract coverage, disabled cohorts, and live qualification gates.
   </Card>
   <Card title="Client SDKs" href="/docs/sdks">
-    Use repository TypeScript, Python, and Go clients with your own service URL.
+    Install and configure the repository TypeScript, Python, and Go clients against your self-hosted deployment.
   </Card>
   <Card title="Benchmark Evidence" href="/docs/benchmarks">
-    Read measured local acceptance results and the limits of historical micro-engine reports.
+    Inspect reproducible server acceptance and Go Gateway benchmarks alongside methodology and boundaries.
   </Card>
 </Cards>
 
-The authoritative candidate contracts and qualification evidence live in [docs/operations/v1-contracts.md](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/operations/v1-contracts.md) and [v1-qualification-evidence.json](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/operations/v1-qualification-evidence.json). Release publication remains an explicit owner action.
-
-Repository links in these pages are pinned to the reviewed source snapshot, so they remain available before this branch is merged into main.
+Authoritative candidate contracts and qualification evidence live in [docs/operations/v1-contracts.md](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-contracts.md) and [v1-qualification-evidence.json](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-qualification-evidence.json). Release publication remains an explicit owner action.

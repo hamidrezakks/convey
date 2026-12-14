@@ -1,0 +1,1058 @@
+---
+title: All 7 Channel Payloads
+description: Complete 4-language (cURL, TypeScript, Python, Go) payloads and expected 202 responses for Email, SMS, WhatsApp, FCM, APNs, Slack, Telegram, and Multi-Channel Fan-Out.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+
+# Channel Payloads
+
+Convey validates every channel payload strictly with Zod v4 at `POST /v1/messages`. Below are complete, copy-paste examples for all **7 wire channels** (`email`, `sms`, `whatsapp`, `fcm`, `apns`, `slack`, `telegram`) plus **Multi-Channel Fan-Out**, across **cURL**, **TypeScript**, **Python**, and **Go**.
+
+<Callout type="info" title="Wire schema vs. SDK convenience">
+  TypeScript (`@convey/sdk`), Python (`convey-sdk`), and Go (`packages/sdk-go`) support ergonomic single-channel helpers **and** raw `recipients` + `channels` pass-through. For APNs (`apns`) and multi-channel fan-out, examples pass the canonical `recipients` + `channels` contract directly.
+</Callout>
+
+## Email
+
+Supports `subject` (required), `html`, `text`, and optional `render` template props.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "email-invoice-901",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "email": "alice@example.com" },
+    "channels": [{
+      "channel": "email",
+      "content": {
+        "subject": "Invoice #901 Paid",
+        "html": "<p>Thank you! Invoice <strong>#901</strong> ($49.00) is paid.</p>",
+        "text": "Thank you! Invoice #901 ($49.00) is paid."
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  channel: Channel.EMAIL,
+  recipient: 'alice@example.com',
+  userId: 'customer-482',
+  priority: MessagePriority.HIGH,
+  idempotencyKey: 'email-invoice-901',
+  content: {
+    subject: 'Invoice #901 Paid',
+    body: '<p>Thank you! Invoice <strong>#901</strong> ($49.00) is paid.</p>',
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    channel=Channel.EMAIL,
+    recipient="alice@example.com",
+    user_id="customer-482",
+    priority=MessagePriority.HIGH,
+    idempotency_key="email-invoice-901",
+    content={
+        "subject": "Invoice #901 Paid",
+        "html": "<p>Thank you! Invoice <strong>#901</strong> ($49.00) is paid.</p>",
+        "text": "Thank you! Invoice #901 ($49.00) is paid.",
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		Channel:        convey.ChannelEmail,
+		Recipient:      "alice@example.com",
+		UserID:         "customer-482",
+		Priority:       convey.PriorityHigh,
+		IdempotencyKey: "email-invoice-901",
+		Content: &convey.MessageContent{
+			Subject: "Invoice #901 Paid",
+			HTML:    "<p>Thank you! Invoice <strong>#901</strong> ($49.00) is paid.</p>",
+			Text:    "Thank you! Invoice #901 ($49.00) is paid.",
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## SMS
+
+Uses E.164 phone numbers under `recipients.phone` and `content.text`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "sms-login-alert-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "SECURITY",
+    "country": "US",
+    "priority": "critical",
+    "recipients": { "phone": "+14155552671" },
+    "channels": [{
+      "channel": "sms",
+      "content": { "text": "New sign-in detected from San Francisco, CA." }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  channel: Channel.SMS,
+  recipient: '+14155552671',
+  userId: 'customer-482',
+  category: 'SECURITY',
+  priority: MessagePriority.CRITICAL,
+  idempotencyKey: 'sms-login-alert-482',
+  content: { body: 'New sign-in detected from San Francisco, CA.' },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    channel=Channel.SMS,
+    recipient="+14155552671",
+    user_id="customer-482",
+    category="SECURITY",
+    priority=MessagePriority.CRITICAL,
+    idempotency_key="sms-login-alert-482",
+    content={"body": "New sign-in detected from San Francisco, CA."},
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		Channel:        convey.ChannelSMS,
+		Recipient:      "+14155552671",
+		UserID:         "customer-482",
+		Category:       "SECURITY",
+		Priority:       convey.PriorityCritical,
+		IdempotencyKey: "sms-login-alert-482",
+		Content:        &convey.MessageContent{Body: "New sign-in detected from San Francisco, CA."},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## WhatsApp
+
+Supports approved provider templates (`template`, `language`, `variables`) as well as plain session `text`. When `sessionOptimization.enabled` is configured on the provider and an inbound 24h window is active, eligible templates convert automatically to session text.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "wa-shipment-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "whatsapp": "+14155552671" },
+    "channels": [{
+      "channel": "whatsapp",
+      "content": {
+        "template": "shipment_dispatched",
+        "language": "en",
+        "variables": { "orderId": "482", "eta": "Thursday" },
+        "text": "Order #482 has shipped and arrives Thursday."
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  channel: Channel.WHATSAPP,
+  recipient: '+14155552671',
+  userId: 'customer-482',
+  priority: MessagePriority.HIGH,
+  idempotencyKey: 'wa-shipment-482',
+  content: {
+    templateId: 'shipment_dispatched',
+    body: 'Order #482 has shipped and arrives Thursday.',
+    variables: { orderId: '482', eta: 'Thursday' },
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    channel=Channel.WHATSAPP,
+    recipient="+14155552671",
+    user_id="customer-482",
+    priority=MessagePriority.HIGH,
+    idempotency_key="wa-shipment-482",
+    content={
+        "template_id": "shipment_dispatched",
+        "body": "Order #482 has shipped and arrives Thursday.",
+        "variables": {"orderId": "482", "eta": "Thursday"},
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "wa-shipment-482",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "transactional",
+		Country:        "US",
+		Priority:       convey.PriorityHigh,
+		Recipients:     map[string]interface{}{"whatsapp": "+14155552671"},
+		Channels: []interface{}{
+			map[string]interface{}{
+				"channel": "whatsapp",
+				"content": map[string]interface{}{
+					"template":  "shipment_dispatched",
+					"language":  "en",
+					"text":      "Order #482 has shipped and arrives Thursday.",
+					"variables": map[string]string{"orderId": "482", "eta": "Thursday"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Push — Firebase Cloud Messaging (FCM)
+
+Accepts an array of registration tokens in `recipients.fcmTokens` and string-valued `data` pairs.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "fcm-payout-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "fcmTokens": ["fcm_token_9f8a3c1e2b4d5e6f"] },
+    "channels": [{
+      "channel": "fcm",
+      "content": {
+        "title": "Payout Completed",
+        "body": "You received $1,250.00 to your linked bank account.",
+        "data": { "payoutId": "po_482", "route": "/payouts/po_482" }
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  channel: Channel.PUSH,
+  recipient: 'fcm_token_9f8a3c1e2b4d5e6f',
+  userId: 'customer-482',
+  priority: MessagePriority.HIGH,
+  idempotencyKey: 'fcm-payout-482',
+  content: {
+    title: 'Payout Completed',
+    body: 'You received $1,250.00 to your linked bank account.',
+    data: { payoutId: 'po_482', route: '/payouts/po_482' },
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    channel=Channel.PUSH,
+    recipient="fcm_token_9f8a3c1e2b4d5e6f",
+    user_id="customer-482",
+    priority=MessagePriority.HIGH,
+    idempotency_key="fcm-payout-482",
+    content={
+        "title": "Payout Completed",
+        "body": "You received $1,250.00 to your linked bank account.",
+        "data": {"payoutId": "po_482", "route": "/payouts/po_482"},
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "fcm-payout-482",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "transactional",
+		Country:        "US",
+		Priority:       convey.PriorityHigh,
+		Recipients:     map[string]interface{}{"fcmTokens": []string{"fcm_token_9f8a3c1e2b4d5e6f"}},
+		Channels: []interface{}{
+			map[string]interface{}{
+				"channel": "fcm",
+				"content": map[string]interface{}{
+					"title": "Payout Completed",
+					"body":  "You received $1,250.00 to your linked bank account.",
+					"data":  map[string]string{"payoutId": "po_482", "route": "/payouts/po_482"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Push — Apple Push Notification Service (APNs)
+
+Pass `recipients.apnsTokens` and `channel: "apns"` with optional `badge`, `sound`, and custom `data`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "apns-mention-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "apnsTokens": ["a1b2c3d4e5f60718293a4b5c6d7e8f90"] },
+    "channels": [{
+      "channel": "apns",
+      "content": {
+        "title": "New Comment",
+        "body": "Sam mentioned you in Design Review.",
+        "badge": 3,
+        "sound": "default",
+        "data": { "threadId": "thr_91" }
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  idempotencyKey: 'apns-mention-482',
+  userId: 'customer-482',
+  team: 'orders',
+  category: 'transactional',
+  country: 'US',
+  priority: MessagePriority.HIGH,
+  recipients: { apnsTokens: ['a1b2c3d4e5f60718293a4b5c6d7e8f90'] },
+  channels: [
+    {
+      channel: 'apns',
+      content: {
+        title: 'New Comment',
+        body: 'Sam mentioned you in Design Review.',
+        badge: 3,
+        sound: 'default',
+        data: { threadId: 'thr_91' },
+      },
+    },
+  ],
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    idempotency_key="apns-mention-482",
+    user_id="customer-482",
+    team="orders",
+    category="transactional",
+    country="US",
+    priority=MessagePriority.HIGH,
+    recipients={"apnsTokens": ["a1b2c3d4e5f60718293a4b5c6d7e8f90"]},
+    channels=[
+        {
+            "channel": "apns",
+            "content": {
+                "title": "New Comment",
+                "body": "Sam mentioned you in Design Review.",
+                "badge": 3,
+                "sound": "default",
+                "data": {"threadId": "thr_91"},
+            },
+        }
+    ],
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "apns-mention-482",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "transactional",
+		Country:        "US",
+		Priority:       convey.PriorityHigh,
+		Recipients:     map[string]interface{}{"apnsTokens": []string{"a1b2c3d4e5f60718293a4b5c6d7e8f90"}},
+		Channels: []interface{}{
+			map[string]interface{}{
+				"channel": "apns",
+				"content": map[string]interface{}{
+					"title": "New Comment",
+					"body":  "Sam mentioned you in Design Review.",
+					"badge": 3,
+					"sound": "default",
+					"data":  map[string]string{"threadId": "thr_91"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Slack
+
+Targets `recipients.slack.channelId` with fallback `text` and optional Block Kit `blocks`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "slack-deploy-482",
+    "userId": "ops-bot",
+    "team": "orders",
+    "category": "ops",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "slack": { "channelId": "C0123456789" } },
+    "channels": [{
+      "channel": "slack",
+      "content": {
+        "text": "Deploy #482 succeeded in us-east-1.",
+        "blocks": [
+          { "type": "section", "text": { "type": "mrkdwn", "text": "*Deploy #482* succeeded in `us-east-1`." } }
+        ]
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Channel, Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  channel: Channel.SLACK,
+  recipient: 'C0123456789',
+  userId: 'ops-bot',
+  category: 'ops',
+  priority: MessagePriority.HIGH,
+  idempotencyKey: 'slack-deploy-482',
+  content: {
+    body: 'Deploy #482 succeeded in us-east-1.',
+    blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: '*Deploy #482* succeeded in `us-east-1`.' } },
+    ],
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Channel, Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    channel=Channel.SLACK,
+    recipient="C0123456789",
+    user_id="ops-bot",
+    category="ops",
+    priority=MessagePriority.HIGH,
+    idempotency_key="slack-deploy-482",
+    content={
+        "text": "Deploy #482 succeeded in us-east-1.",
+        "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": "*Deploy #482* succeeded in `us-east-1`."}}],
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		Channel:        convey.ChannelSlack,
+		Recipient:      "C0123456789",
+		UserID:         "ops-bot",
+		Category:       "ops",
+		Priority:       convey.PriorityHigh,
+		IdempotencyKey: "slack-deploy-482",
+		Content:        &convey.MessageContent{Body: "Deploy #482 succeeded in us-east-1."},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Telegram
+
+Targets `recipients.telegramChatId` with `text` and optional `parseMode` (`"HTML"` or `"MarkdownV2"`).
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "tg-alert-482",
+    "userId": "ops-bot",
+    "team": "orders",
+    "category": "ops",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": { "telegramChatId": "987654321" },
+    "channels": [{
+      "channel": "telegram",
+      "content": {
+        "text": "<b>Alert resolved:</b> API p95 latency back below 30ms.",
+        "parseMode": "HTML"
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  idempotencyKey: 'tg-alert-482',
+  userId: 'ops-bot',
+  team: 'orders',
+  category: 'ops',
+  country: 'US',
+  priority: MessagePriority.HIGH,
+  recipients: { telegramChatId: '987654321' },
+  channels: [
+    {
+      channel: 'telegram',
+      content: {
+        text: '<b>Alert resolved:</b> API p95 latency back below 30ms.',
+        parseMode: 'HTML',
+      },
+    },
+  ],
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    idempotency_key="tg-alert-482",
+    user_id="ops-bot",
+    team="orders",
+    category="ops",
+    country="US",
+    priority=MessagePriority.HIGH,
+    recipients={"telegramChatId": "987654321"},
+    channels=[
+        {
+            "channel": "telegram",
+            "content": {
+                "text": "<b>Alert resolved:</b> API p95 latency back below 30ms.",
+                "parseMode": "HTML",
+            },
+        }
+    ],
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "tg-alert-482",
+		UserID:         "ops-bot",
+		Team:           "orders",
+		Category:       "ops",
+		Country:        "US",
+		Priority:       convey.PriorityHigh,
+		Recipients:     map[string]interface{}{"telegramChatId": "987654321"},
+		Channels: []interface{}{
+			map[string]interface{}{
+				"channel": "telegram",
+				"content": map[string]string{
+					"text":      "<b>Alert resolved:</b> API p95 latency back below 30ms.",
+					"parseMode": "HTML",
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Multi-Channel Fan-Out
+
+Dispatch Email, Push (FCM), and Slack in one atomic outbox transaction under a single `msg_<ULID>` message ID.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "fanout-incident-482",
+    "userId": "oncall-lead",
+    "team": "orders",
+    "category": "SECURITY",
+    "country": "US",
+    "priority": "critical",
+    "recipients": {
+      "email": "oncall@example.com",
+      "fcmTokens": ["fcm_token_9f8a3c1e2b4d5e6f"],
+      "slack": { "channelId": "C0123456789" }
+    },
+    "channels": [
+      { "channel": "email", "content": { "subject": "Critical Alert #482", "text": "Primary DB failover triggered." } },
+      { "channel": "fcm",   "content": { "title": "Critical Alert #482", "body": "Primary DB failover triggered." } },
+      { "channel": "slack", "content": { "text": ":rotating_light: Critical Alert #482: Primary DB failover triggered." } }
+    ]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  idempotencyKey: 'fanout-incident-482',
+  userId: 'oncall-lead',
+  team: 'orders',
+  category: 'SECURITY',
+  country: 'US',
+  priority: MessagePriority.CRITICAL,
+  recipients: {
+    email: 'oncall@example.com',
+    fcmTokens: ['fcm_token_9f8a3c1e2b4d5e6f'],
+    slack: { channelId: 'C0123456789' },
+  },
+  channels: [
+    { channel: 'email', content: { subject: 'Critical Alert #482', text: 'Primary DB failover triggered.' } },
+    { channel: 'fcm', content: { title: 'Critical Alert #482', body: 'Primary DB failover triggered.' } },
+    { channel: 'slack', content: { text: ':rotating_light: Critical Alert #482: Primary DB failover triggered.' } },
+  ],
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    idempotency_key="fanout-incident-482",
+    user_id="oncall-lead",
+    team="orders",
+    category="SECURITY",
+    country="US",
+    priority=MessagePriority.CRITICAL,
+    recipients={
+        "email": "oncall@example.com",
+        "fcmTokens": ["fcm_token_9f8a3c1e2b4d5e6f"],
+        "slack": {"channelId": "C0123456789"},
+    },
+    channels=[
+        {"channel": "email", "content": {"subject": "Critical Alert #482", "text": "Primary DB failover triggered."}},
+        {"channel": "fcm", "content": {"title": "Critical Alert #482", "body": "Primary DB failover triggered."}},
+        {"channel": "slack", "content": {"text": ":rotating_light: Critical Alert #482: Primary DB failover triggered."}},
+    ],
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "fanout-incident-482",
+		UserID:         "oncall-lead",
+		Team:           "orders",
+		Category:       "SECURITY",
+		Country:        "US",
+		Priority:       convey.PriorityCritical,
+		Recipients: map[string]interface{}{
+			"email":     "oncall@example.com",
+			"fcmTokens": []string{"fcm_token_9f8a3c1e2b4d5e6f"},
+			"slack":     map[string]string{"channelId": "C0123456789"},
+		},
+		Channels: []interface{}{
+			map[string]interface{}{"channel": "email", "content": map[string]string{"subject": "Critical Alert #482", "text": "Primary DB failover triggered."}},
+			map[string]interface{}{"channel": "fcm", "content": map[string]string{"title": "Critical Alert #482", "body": "Primary DB failover triggered."}},
+			map[string]interface{}{"channel": "slack", "content": map[string]string{"text": ":rotating_light: Critical Alert #482: Primary DB failover triggered."}},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `202 Accepted` response for every channel example above:**
+
+```json
+{
+  "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "state": "accepted",
+  "createdAt": "2026-10-10T09:00:00.000Z"
+}
+```
