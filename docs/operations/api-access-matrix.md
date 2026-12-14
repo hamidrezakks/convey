@@ -50,6 +50,7 @@ Generated from Hono route registration. Boundary labels are expected policy, not
 | GET | /v1/webhooks/:provider/inbound | Provider-specific signature or verification token |
 | GET | /v1/webhooks/:provider/incoming | Provider-specific signature or verification token |
 | GET | /v1/webhooks/:provider/status | Provider-specific signature or verification token |
+| POST | /v1/admin/api-keys/:id/revoke | Platform role; writes require admin |
 | POST | /v1/admin/budgets/:team/holds/:id/reconcile | Platform role; writes require admin |
 | POST | /v1/admin/composer/send-test | Platform role; writes require admin |
 | POST | /v1/admin/dlq/replay | Platform role; writes require admin |

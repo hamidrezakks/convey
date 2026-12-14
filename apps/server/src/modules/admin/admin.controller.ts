@@ -537,6 +537,24 @@ export const adminController = new Hono<AppEnv>({ strict: false })
     return jsonResponse(status, 200);
   })
 
+  .post(
+    '/api-keys/:id/revoke',
+    withOpenApi(AdminDocs.revokeApiKey, async (c) => {
+      const auth = c.get('auth');
+      const apiKeyId = c.req.param('id') ?? '';
+      const result = await adminService.revokeApiKey(apiKeyId, {
+        tenantId: auth.tenantId || 'default-tenant',
+        team: auth.team || 'default-team',
+        actorId: auth.apiKeyId || 'development',
+        actorRole: auth.role || 'ORG_ADMIN',
+      });
+      if (!result) {
+        return jsonResponse({ error: 'API key not found' }, 404);
+      }
+      return jsonResponse(result, 200);
+    }),
+  )
+
   .get('/stream', async (c) => {
     const isSandbox = c.req.query('isSandbox') === 'true';
     const initialMessages = await adminService.listMessages({ limit: 15, isSandbox });

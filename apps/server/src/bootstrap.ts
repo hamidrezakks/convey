@@ -3,6 +3,7 @@ import { type Env, env } from './config/env';
 import { db, queryClient } from './db';
 import { ensureMonthlyPartitions, startPartitionMaintenanceLoop } from './db/partitions';
 import { providers } from './db/schema';
+import { initAuthInvalidationSubscriber } from './modules/auth/auth.middleware';
 import { validateProviderPrice } from './modules/policies/provider-pricing';
 import { ProviderRegistry, startProviderSelfHealingLoop } from './modules/providers/core/provider-registry';
 import { startMetricsFlusher } from './modules/reports/reporting.service';
@@ -115,6 +116,10 @@ export async function bootstrapService(role: Env['CONVEY_ROLE'] = env.CONVEY_ROL
         'Started core workers, outbox relay, outbox pruner, scheduled promoter, metrics flusher, partition maintenance, and provider self-healing loops',
       );
     }
+  }
+
+  if (process.env.NODE_ENV !== 'test') {
+    await initAuthInvalidationSubscriber();
   }
 
   // 5. Graceful Shutdown Signal Registration

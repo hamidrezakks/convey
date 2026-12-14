@@ -513,4 +513,39 @@ export const AdminDocs = {
       '200': { description: 'Doctor diagnostic and reconciliation report' },
     },
   },
+
+  revokeApiKey: {
+    tags: ['Admin & Mission Control'],
+    summary: 'Revoke an API Key',
+    description:
+      'Deactivates an API key in PostgreSQL, records an audit log entry, evicts local auth cache, and broadcasts Redis PubSub invalidation across replicas.',
+    security: StandardSecurityRequirement,
+    headers: CommonHeaders,
+    parameters: [
+      {
+        name: 'id',
+        in: 'path',
+        required: true,
+        description: 'API key ID to revoke',
+        schema: { type: 'string', example: 'key_01J0N7C0W7X2R6S8V9Q9B1E4G3' },
+      },
+    ],
+    responses: {
+      '200': {
+        description: 'API key successfully revoked',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                success: { type: 'boolean', example: true },
+                apiKeyId: { type: 'string', example: 'key_01J0N7C0W7X2R6S8V9Q9B1E4G3' },
+              },
+            },
+          },
+        },
+      },
+      '404': { description: 'API key not found' },
+    },
+  },
 };

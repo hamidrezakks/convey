@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import { queryClient } from '../db';
 import { stopPartitionMaintenanceLoop } from '../db/partitions';
+import { closeAuthPubSub } from '../modules/auth/auth.middleware';
 import { stopProviderSelfHealingLoop } from '../modules/providers/core/provider-registry';
 import { selfHealingEngine } from '../modules/providers/core/self-healing';
 import { ReportingService, stopMetricsFlusher } from '../modules/reports/reporting.service';
@@ -143,7 +144,10 @@ export class GracefulShutdownOrchestrator {
 
     // Stage 6: Gracefully close PubSub, Redis client & PostgreSQL connection pools
     if (this.closeConnections) {
-      await payloadEncryptionManager.closePubSub().catch(() => {});
+      await Promise.allSettled([
+        payloadEncryptionManager.closePubSub().catch(() => {}),
+        closeAuthPubSub().catch(() => {}),
+      ]);
 
       try {
         await redisClient.quit();

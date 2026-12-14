@@ -4,15 +4,147 @@ import { env } from '../../config/env';
 import { db } from '../../db';
 import { apiKeys, teamOwners, tenants } from '../../db/schema';
 import type { AppEnv } from '../../http/env';
+import { type BunNativeRedis, redisClient } from '../../queues/connection';
 import { hashString } from '../../utils/crypto';
+import { logger } from '../../utils/logger';
+import { BoundedLruCache } from '../../utils/lru-cache';
+import { formatPubSubChannel } from '../../utils/redis-keys';
 import { type AuthIdentity, authError, authorizeRequest, UserRole } from './access-policy';
 
-// Deliberately uncached: revocation, expiry and tenant suspension apply on the next request.
-export function clearApiKeyCache() {}
+export type ApiKeyValidationResult = Partial<AuthIdentity> & { valid: boolean; error?: string };
 
-export async function validateApiKey(
-  apiKeyRaw: string,
-): Promise<Partial<AuthIdentity> & { valid: boolean; error?: string }> {
+export interface AuthInvalidationPayload {
+  keyHash?: string;
+  apiKeyId?: string;
+  tenantId?: string;
+}
+
+interface CachedApiKeyEntry {
+  keyHash: string;
+  result: ApiKeyValidationResult;
+}
+
+const apiKeyCache = new BoundedLruCache<string, CachedApiKeyEntry>({ maxCapacity: 5000 });
+let authPubSubClient: BunNativeRedis | null = null;
+
+function getAuthInvalidationChannel(): string {
+  return formatPubSubChannel('auth:invalidate');
+}
+
+/**
+ * Evicts cached API key validation entries globally or matching a specific keyHash, apiKeyId, or tenantId.
+ */
+export function clearApiKeyCache(filter?: AuthInvalidationPayload): void {
+  if (!filter) {
+    apiKeyCache.clear();
+    return;
+  }
+  if (!filter.keyHash && !filter.apiKeyId && !filter.tenantId) {
+    return;
+  }
+  if (filter.keyHash && !filter.apiKeyId && !filter.tenantId) {
+    apiKeyCache.delete(filter.keyHash);
+    return;
+  }
+  for (const [cacheKey, entry] of apiKeyCache.entries()) {
+    const matchesKeyHash = filter.keyHash !== undefined && entry.keyHash === filter.keyHash;
+    const matchesApiKeyId = filter.apiKeyId !== undefined && entry.result.apiKeyId === filter.apiKeyId;
+    const matchesTenantId = filter.tenantId !== undefined && entry.result.tenantId === filter.tenantId;
+    if (matchesKeyHash || matchesApiKeyId || matchesTenantId) {
+      apiKeyCache.delete(cacheKey);
+    }
+  }
+}
+
+/**
+ * Wraps an API key lookup function with opt-in LRU caching when `getTtlMs() > 0`.
+ * Negative/invalid results are never cached.
+ */
+export function createCachedKeyValidator(
+  lookup: (apiKeyRaw: string) => Promise<ApiKeyValidationResult>,
+  getTtlMs: () => number = () => env.API_KEY_CACHE_TTL_MS,
+): (apiKeyRaw: string) => Promise<ApiKeyValidationResult> {
+  return async (apiKeyRaw: string): Promise<ApiKeyValidationResult> => {
+    const ttlMs = getTtlMs();
+    if (!apiKeyRaw || !Number.isFinite(ttlMs) || ttlMs <= 0) {
+      return lookup(apiKeyRaw);
+    }
+
+    const keyHash = hashString(apiKeyRaw);
+    const cached = apiKeyCache.get(keyHash);
+    if (cached) {
+      return { ...cached.result };
+    }
+
+    const result = await lookup(apiKeyRaw);
+    if (result.valid) {
+      apiKeyCache.set(keyHash, { keyHash, result: { ...result } }, ttlMs);
+    }
+    return result;
+  };
+}
+
+/**
+ * Publishes an auth cache invalidation event across all API replicas via Redis PubSub.
+ */
+export async function publishAuthInvalidation(payload: AuthInvalidationPayload): Promise<void> {
+  try {
+    await redisClient.publish(getAuthInvalidationChannel(), JSON.stringify(payload));
+  } catch (err) {
+    logger.warn('AuthMiddleware', `Failed to publish auth invalidation: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Subscribes to Redis PubSub auth invalidation events to evict revoked/updated keys immediately across replicas.
+ */
+export async function initAuthInvalidationSubscriber(): Promise<void> {
+  if (authPubSubClient) return;
+  try {
+    const channel = getAuthInvalidationChannel();
+    const client = redisClient.duplicate();
+    authPubSubClient = client;
+    client.on('error', (err: Error) => {
+      logger.warn('AuthMiddleware', `Auth PubSub subscriber error: ${err?.message || String(err)}`);
+    });
+    client.on('message', (_chan: string, message: string) => {
+      if (!message) return;
+      try {
+        const payload = JSON.parse(message) as AuthInvalidationPayload;
+        if (payload && typeof payload === 'object') {
+          clearApiKeyCache(payload);
+        }
+      } catch {
+        logger.warn('AuthMiddleware', 'Ignoring malformed auth invalidation PubSub payload');
+      }
+    });
+    let subscribeError: unknown = null;
+    await client.subscribe(channel, (err: unknown) => {
+      if (err) {
+        subscribeError = err;
+        logger.warn('AuthMiddleware', `Auth PubSub subscribe failed: ${(err as Error).message}`);
+      }
+    });
+    if (subscribeError) {
+      authPubSubClient = null;
+      await client.quit().catch(() => {});
+    }
+  } catch (err) {
+    logger.warn('AuthMiddleware', `Failed to initialize auth PubSub subscriber: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Closes the dedicated Redis PubSub subscriber client used for auth cache invalidation.
+ */
+export async function closeAuthPubSub(): Promise<void> {
+  if (!authPubSubClient) return;
+  const client = authPubSubClient;
+  authPubSubClient = null;
+  await client.quit().catch(() => {});
+}
+
+async function lookupApiKeyInDb(apiKeyRaw: string): Promise<ApiKeyValidationResult> {
   if (!apiKeyRaw) return { valid: false, error: 'API Key missing' };
   const [row] = await db
     .select({
@@ -50,6 +182,8 @@ export async function validateApiKey(
     sandboxOnly: row.sandboxOnly,
   };
 }
+
+export const validateApiKey = createCachedKeyValidator(lookupApiKeyInDb);
 
 export function extractApiKeyFromHeaders(headers: Record<string, string | undefined>): string | null {
   const authorization = headers.authorization || headers.Authorization;

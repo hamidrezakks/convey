@@ -22,6 +22,7 @@ import { and, count, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import {
+  apiKeys,
   type Message,
   type MessageAttempt,
   messageAttempts,
@@ -47,6 +48,7 @@ import { appReadiness } from '../../utils/readiness';
 import { formatRecipientDisplay } from '../../utils/recipients';
 import { formatPubSubChannel } from '../../utils/redis-keys';
 import { AuditLogService, UserRole } from '../auth/audit-log.service';
+import { clearApiKeyCache, publishAuthInvalidation } from '../auth/auth.middleware';
 import { DlqService } from '../messaging/dlq.service';
 import { computePartitionWindow, fetchMessageByPublicId, MessagingService } from '../messaging/messaging.service';
 import type { SendMessageRequest } from '../messaging/messaging.types';
@@ -1707,6 +1709,44 @@ export class AdminService {
       variableCount: totalVars,
       providerCount: this.configuredProviders.length,
     };
+  }
+
+  /**
+   * Revokes an API key in PostgreSQL, clears local auth cache, broadcasts PubSub invalidation, and records an audit log.
+   */
+  public async revokeApiKey(
+    apiKeyId: string,
+    actor: { tenantId: string; team: string; actorId: string; actorRole: string },
+  ): Promise<{ success: true; apiKeyId: string } | null> {
+    if (!apiKeyId) return null;
+
+    const [updated] = await db
+      .update(apiKeys)
+      .set({ active: false, updatedAt: new Date() })
+      .where(eq(apiKeys.id, apiKeyId))
+      .returning();
+
+    if (!updated) return null;
+
+    clearApiKeyCache({ keyHash: updated.keyHash, apiKeyId: updated.id });
+    await publishAuthInvalidation({ keyHash: updated.keyHash, apiKeyId: updated.id });
+
+    await AuditLogService.record({
+      tenantId: actor.tenantId,
+      team: actor.team,
+      actorId: actor.actorId,
+      actorRole: actor.actorRole,
+      action: 'API_KEY_REVOKE',
+      resourceType: 'api_key',
+      resourceId: updated.id,
+      details: {
+        revokedTenantId: updated.tenantId,
+        revokedTeam: updated.team,
+        keyName: updated.name,
+      },
+    }).catch(() => {});
+
+    return { success: true, apiKeyId: updated.id };
   }
 }
 
