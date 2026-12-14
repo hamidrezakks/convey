@@ -338,13 +338,14 @@ if (env.NODE_ENV !== 'test' && import.meta.main) {
   shutdownOrchestrator.registerSignalListeners();
   bootstrapService(env.CONVEY_ROLE)
     .then(() => {
-      Bun.serve({
+      const server = Bun.serve({
         fetch: activeApp.fetch,
         port: env.PORT,
         hostname: '0.0.0.0',
         reusePort: true,
         idleTimeout: 0,
       });
+      shutdownOrchestrator.setServer(server);
       logger.info('Server', `🚀 Convey Service (${env.CONVEY_ROLE}) is running at http://localhost:${env.PORT}`);
       if (env.CONVEY_ROLE !== 'worker') {
         logger.info('Server', `📚 OpenAPI Documentation available at http://localhost:${env.PORT}/swagger`);

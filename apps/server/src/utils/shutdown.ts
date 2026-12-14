@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { queryClient } from '../db';
 import { stopPartitionMaintenanceLoop } from '../db/partitions';
 import { stopProviderSelfHealingLoop } from '../modules/providers/core/provider-registry';
@@ -5,42 +6,64 @@ import { selfHealingEngine } from '../modules/providers/core/self-healing';
 import { ReportingService, stopMetricsFlusher } from '../modules/reports/reporting.service';
 import { microBatchIngestionPipeline } from '../modules/webhooks/micro-batch-ingestion';
 import { redisClient } from '../queues/connection';
+import { closeCoreWorkers } from '../queues/core-workers';
 import { closeAllProviderQueues } from '../queues/provider-queues';
-import { callbackWorker } from '../queues/workers/callback.worker';
-import { customerWebhookWorker } from '../queues/workers/customer-webhook-dispatch.worker';
-import { fallbackRetryWorker } from '../queues/workers/fallback-retry.worker';
-import {
-  messageDispatchBulkWorker,
-  messageDispatchHighWorker,
-  messageDispatchNormalWorker,
-  messageDispatchWorker,
-} from '../queues/workers/message-dispatch.worker';
 import { stopOutboxPruneLoop, stopOutboxRelayLoop } from '../queues/workers/outbox-relay.worker';
-import { providerSendWorker } from '../queues/workers/provider-send.worker';
 import { stopScheduledPromoterLoop } from '../queues/workers/scheduled-promoter.worker';
-import { webhookIngestWorker } from '../queues/workers/webhook-ingest.worker';
 import { geoReplicationManager } from './geo-replication';
 import { logger } from './logger';
+import { payloadEncryptionManager } from './payload-encryption';
 import { appReadiness, ComponentStatus, WorkerState } from './readiness';
+
+export interface StoppableServer {
+  stop(closeActiveConnections?: boolean): Promise<void> | void;
+}
 
 export interface ShutdownOptions {
   drainTimeoutMs?: number;
+  readinessGraceMs?: number;
   closeConnections?: boolean;
 }
 
+async function withTimeout(promise: Promise<unknown>, timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      promise.catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export class GracefulShutdownOrchestrator {
-  private isShuttingDown = false;
+  private shutdownPromise: Promise<void> | null = null;
+  private signalsRegistered = false;
   private drainTimeoutMs: number;
+  private readinessGraceMs: number;
   private closeConnections: boolean;
+  private server: StoppableServer | null = null;
 
   constructor(options?: ShutdownOptions) {
-    this.drainTimeoutMs = options?.drainTimeoutMs ?? 10_000;
+    this.drainTimeoutMs = options?.drainTimeoutMs ?? env.SHUTDOWN_DRAIN_TIMEOUT_MS;
+    this.readinessGraceMs = options?.readinessGraceMs ?? env.SHUTDOWN_READINESS_GRACE_MS;
     this.closeConnections = options?.closeConnections ?? true;
   }
 
+  /** Registers the HTTP server instance to drain during graceful shutdown. */
+  setServer(server: StoppableServer | null): void {
+    this.server = server;
+  }
+
   registerSignalListeners(): void {
+    if (this.signalsRegistered) return;
+    this.signalsRegistered = true;
+
     const handleSignal = (signal: string) => {
-      logger.info('Shutdown', `Received OS signal: ${signal}. Initiating 5-stage graceful shutdown sequence...`);
+      logger.info('Shutdown', `Received OS signal: ${signal}. Initiating graceful shutdown sequence...`);
       this.shutdown()
         .then(() => {
           logger.info('Shutdown', 'Graceful shutdown completed successfully. Exiting process.');
@@ -57,14 +80,29 @@ export class GracefulShutdownOrchestrator {
   }
 
   async shutdown(): Promise<void> {
-    if (this.isShuttingDown) return;
-    this.isShuttingDown = true;
+    if (this.shutdownPromise) return this.shutdownPromise;
+    this.shutdownPromise = this.performShutdown();
+    return this.shutdownPromise;
+  }
 
-    // Stage 1: Mark app un-ready to stop incoming traffic from load balancers
+  private async performShutdown(): Promise<void> {
+    // Stage 1: Mark app un-ready and allow load balancer readiness probes to drain
     appReadiness.setReady(false);
-    logger.info('Shutdown', '[Stage 1/5] Updated readiness status to false (Stopped accepting new traffic)');
+    logger.info('Shutdown', '[Stage 1/6] Updated readiness status to false (Stopped accepting new traffic)');
+    if (this.readinessGraceMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, this.readinessGraceMs));
+    }
 
-    // Stage 2: Stop background scheduled task loops & maintenance workers
+    // Stage 2: Stop accepting new HTTP connections and drain in-flight requests
+    if (this.server) {
+      logger.info('Shutdown', `[Stage 2/6] Draining active HTTP connections (timeout=${this.drainTimeoutMs}ms)...`);
+      await withTimeout(
+        Promise.resolve().then(() => this.server?.stop(false)),
+        this.drainTimeoutMs,
+      );
+    }
+
+    // Stage 3: Stop background scheduled task loops & maintenance workers
     stopOutboxRelayLoop();
     stopOutboxPruneLoop();
     stopScheduledPromoterLoop();
@@ -77,41 +115,39 @@ export class GracefulShutdownOrchestrator {
     appReadiness.setActiveWorker('outboxRelay', WorkerState.STOPPED);
     appReadiness.setActiveWorker('scheduledPromoter', WorkerState.STOPPED);
     appReadiness.setActiveWorker('providerSelfHealing', WorkerState.STOPPED);
-    logger.info('Shutdown', '[Stage 2/5] Stopped all background polling, maintenance, and flusher loops');
+    logger.info('Shutdown', '[Stage 3/6] Stopped all background polling, maintenance, and flusher loops');
 
-    // Stage 3: Close and drain BullMQ workers cleanly
-    logger.info('Shutdown', '[Stage 3/5] Draining in-flight BullMQ jobs across all workers...');
+    // Stage 4: Close and drain BullMQ workers cleanly (bounded by drainTimeoutMs)
+    logger.info('Shutdown', '[Stage 4/6] Draining in-flight BullMQ jobs across all workers...');
     await Promise.allSettled([
-      messageDispatchWorker.close(),
-      messageDispatchHighWorker.close(),
-      messageDispatchNormalWorker.close(),
-      messageDispatchBulkWorker.close(),
-      providerSendWorker.close(),
-      webhookIngestWorker.close(),
-      fallbackRetryWorker.close(),
-      callbackWorker.close(),
-      customerWebhookWorker.close(),
-      closeAllProviderQueues(),
+      closeCoreWorkers(this.drainTimeoutMs),
+      withTimeout(closeAllProviderQueues(), this.drainTimeoutMs),
     ]);
 
-    // Stage 4: Flush buffered metrics & in-memory micro-batches
+    // Stage 5: Flush buffered metrics & in-memory micro-batches
     await Promise.allSettled([
       ReportingService.flush().catch(() => {}),
       microBatchIngestionPipeline.flush().catch(() => {}),
     ]);
-    logger.info('Shutdown', '[Stage 4/5] Flushed pending metric buffers and micro-batches');
+    logger.info('Shutdown', '[Stage 5/6] Flushed pending metric buffers and micro-batches');
 
-    // Stage 5: Gracefully close Redis client & PostgreSQL connection pools
+    // Stage 6: Gracefully close PubSub, Redis client & PostgreSQL connection pools
     if (this.closeConnections) {
+      await payloadEncryptionManager.closePubSub().catch(() => {});
+
       try {
         await redisClient.quit();
+        appReadiness.setRedisStatus(ComponentStatus.DISCONNECTED);
       } catch {}
 
       try {
         await queryClient.end();
         appReadiness.setDbStatus(ComponentStatus.DISCONNECTED);
       } catch {}
-      logger.info('Shutdown', '[Stage 5/5] Closed Redis client and PostgreSQL database connection pools cleanly');
+      logger.info(
+        'Shutdown',
+        '[Stage 6/6] Closed PubSub, Redis client, and PostgreSQL database connection pools cleanly',
+      );
     }
   }
 }

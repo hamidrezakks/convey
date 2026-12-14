@@ -39,7 +39,7 @@ COPY --from=dependencies /app/packages/shared/node_modules ./packages/shared/nod
 COPY --from=dependencies /app/apps/server/node_modules ./apps/server/node_modules
 
 # Copy workspace sources
-COPY package.json bun.lock bunfig.toml tsconfig.json biome.json ./
+COPY package.json bun.lock bunfig.toml tsconfig.json ./
 COPY packages/shared ./packages/shared
 COPY apps/server ./apps/server
 COPY scripts ./scripts
@@ -88,6 +88,9 @@ COPY package.json ./
 ENV PORT=5173
 EXPOSE 5173
 
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD bun -e "fetch('http://localhost:5173/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
 USER bun
 CMD ["bun", "apps/web/server.ts"]
 
@@ -120,5 +123,9 @@ COPY apps/plugins ./apps/plugins
 ENV NODE_ENV=production
 ENV PLUGINS_PORT=3001
 EXPOSE 3001
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD bun -e "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
 USER bun
 CMD ["bun", "apps/plugins/src/index.ts"]

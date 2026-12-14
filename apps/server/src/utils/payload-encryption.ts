@@ -211,6 +211,14 @@ export class PayloadEncryptionManager {
     }
   }
 
+  /** Closes the Redis PubSub subscriber client used for key-shredding invalidation. */
+  async closePubSub(): Promise<void> {
+    if (!this.pubSubClient) return;
+    const client = this.pubSubClient;
+    this.pubSubClient = null;
+    await client.quit().catch(() => {});
+  }
+
   /**
    * Derives a recipient/tenant specific 32-byte encryption key using HKDF-SHA256 with LRU caching.
    */
