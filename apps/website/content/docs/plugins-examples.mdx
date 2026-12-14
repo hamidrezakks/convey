@@ -1,0 +1,369 @@
+---
+title: Plugins Examples (Inbox & Preferences)
+description: Build in-app notification feeds, topic opt-ins, quiet hours, and RFC 8058 one-click email unsubscribes using @convey/plugins.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+
+# Plugins Examples (`@convey/plugins`)
+
+The optional `apps/plugins` service (`http://localhost:3001` by default, proxied by the operator console) adds an **in-app notification inbox** and **recipient preference center** with RFC 8058 one-click email unsubscribe support. Both route families require an authenticated credential (`Authorization: Bearer $CONVEY_API_KEY`).
+
+<Callout type="info" title="Start the plugins service locally">
+  Run `bun run dev:plugins` from the repository root after initializing PostgreSQL and Redis. Check health at `GET http://localhost:3001/health`.
+</Callout>
+
+## In-App Notification Inbox
+
+Endpoints live under `/api/v1/plugins/inbox` and are scoped by `tenantId` plus your authenticated API key's `team`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. Create an in-app notification
+curl -X POST http://localhost:3001/api/v1/plugins/inbox \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenantId": "local-tenant",
+    "team": "local-team",
+    "recipientId": "customer-482",
+    "title": "Order #482 Shipped",
+    "body": "Your package is out for delivery.",
+    "ctaUrl": "/orders/482",
+    "category": "transactional"
+  }'
+
+# 2. Fetch unread feed
+curl "http://localhost:3001/api/v1/plugins/inbox/customer-482?tenantId=local-tenant&unreadOnly=true&page=1&limit=20" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+
+# 3. Mark specific notification IDs as read
+curl -X PATCH http://localhost:3001/api/v1/plugins/inbox/customer-482/read \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{ "tenantId": "local-tenant", "notificationIds": ["notif_01J0N7..."] }'
+
+# 4. Mark all as read or archive selected notifications
+curl -X PATCH http://localhost:3001/api/v1/plugins/inbox/customer-482/read-all \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{ "tenantId": "local-tenant" }'
+
+curl -X PATCH http://localhost:3001/api/v1/plugins/inbox/customer-482/archive \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{ "tenantId": "local-tenant", "notificationIds": ["notif_01J0N7..."] }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const pluginsUrl = process.env.CONVEY_PLUGINS_URL ?? 'http://localhost:3001';
+const headers = {
+  Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+  'Content-Type': 'application/json',
+};
+
+// 1. Create an inbox notification
+const created = await fetch(`${pluginsUrl}/api/v1/plugins/inbox`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    tenantId: 'local-tenant',
+    team: 'local-team',
+    recipientId: 'customer-482',
+    title: 'Order #482 Shipped',
+    body: 'Your package is out for delivery.',
+    ctaUrl: '/orders/482',
+    category: 'transactional',
+  }),
+}).then((r) => r.json());
+
+// 2. Fetch unread feed & mark read
+const feed = await fetch(
+  `${pluginsUrl}/api/v1/plugins/inbox/customer-482?tenantId=local-tenant&unreadOnly=true`,
+  { headers },
+).then((r) => r.json());
+
+if (created.notification?.id) {
+  await fetch(`${pluginsUrl}/api/v1/plugins/inbox/customer-482/read`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ tenantId: 'local-tenant', notificationIds: [created.notification.id] }),
+  });
+}
+
+console.log(feed.unreadCount, feed.notifications?.length);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+plugins_url = os.environ.get("CONVEY_PLUGINS_URL", "http://localhost:3001")
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+created = requests.post(
+    f"{plugins_url}/api/v1/plugins/inbox",
+    headers=headers,
+    json={
+        "tenantId": "local-tenant",
+        "team": "local-team",
+        "recipientId": "customer-482",
+        "title": "Order #482 Shipped",
+        "body": "Your package is out for delivery.",
+        "ctaUrl": "/orders/482",
+        "category": "transactional",
+    },
+    timeout=10,
+).json()
+
+feed = requests.get(
+    f"{plugins_url}/api/v1/plugins/inbox/customer-482",
+    headers=headers,
+    params={"tenantId": "local-tenant", "unreadOnly": "true", "limit": 20},
+    timeout=10,
+).json()
+
+requests.patch(
+    f"{plugins_url}/api/v1/plugins/inbox/customer-482/read-all",
+    headers=headers,
+    json={"tenantId": "local-tenant"},
+    timeout=10,
+)
+print(created["success"], feed)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	pluginsURL := "http://localhost:3001"
+	apiKey := os.Getenv("CONVEY_API_KEY")
+
+	createBody := []byte(`{
+		"tenantId": "local-tenant",
+		"team": "local-team",
+		"recipientId": "customer-482",
+		"title": "Order #482 Shipped",
+		"body": "Your package is out for delivery.",
+		"ctaUrl": "/orders/482",
+		"category": "transactional"
+	}`)
+	req, _ := http.NewRequest("POST", pluginsURL+"/api/v1/plugins/inbox", bytes.NewReader(createBody))
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `201 Created` response:**
+
+```json
+{
+  "success": true,
+  "notification": {
+    "id": "notif_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+    "recipientId": "customer-482",
+    "title": "Order #482 Shipped",
+    "isRead": false
+  }
+}
+```
+
+---
+
+## Preferences & RFC 8058 Unsubscribe
+
+Manage notification topics, recipient channel opt-ins, timezone-aware quiet hours, pre-dispatch eligibility checks, and RFC 8058 one-click email unsubscribes under `/api/v1/plugins/preferences`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. Create a notification topic
+curl -X POST http://localhost:3001/api/v1/plugins/preferences/topics \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenantId": "local-tenant",
+    "team": "local-team",
+    "key": "order_updates",
+    "name": "Order Updates",
+    "isMandatory": false,
+    "defaultChannels": ["email", "sms"]
+  }'
+
+# 2. Upsert recipient channel preferences and quiet hours
+curl -X PUT http://localhost:3001/api/v1/plugins/preferences/customer-482 \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenantId": "local-tenant",
+    "team": "local-team",
+    "email": "alice@example.com",
+    "timezone": "America/New_York",
+    "quietHoursStart": "22:00",
+    "quietHoursEnd": "08:00",
+    "channelPreferences": { "email": true, "sms": false },
+    "topicPreferences": { "order_updates": true }
+  }'
+
+# 3. Pre-dispatch check
+curl -X POST http://localhost:3001/api/v1/plugins/preferences/check \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "tenantId": "local-tenant",
+    "recipientId": "customer-482",
+    "channel": "email",
+    "topicKey": "order_updates"
+  }'
+
+# 4. RFC 8058 one-click POST unsubscribe (or GET HTML confirmation page)
+curl -X POST "http://localhost:3001/api/v1/plugins/preferences/unsubscribe" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d "token=<SIGNED_UNSUBSCRIBE_TOKEN>&topicKey=order_updates"
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const pluginsUrl = process.env.CONVEY_PLUGINS_URL ?? 'http://localhost:3001';
+const headers = {
+  Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+  'Content-Type': 'application/json',
+};
+
+// Upsert recipient preferences + quiet hours
+await fetch(`${pluginsUrl}/api/v1/plugins/preferences/customer-482`, {
+  method: 'PUT',
+  headers,
+  body: JSON.stringify({
+    tenantId: 'local-tenant',
+    team: 'local-team',
+    email: 'alice@example.com',
+    timezone: 'America/New_York',
+    quietHoursStart: '22:00',
+    quietHoursEnd: '08:00',
+    channelPreferences: { email: true, sms: false },
+    topicPreferences: { order_updates: true },
+  }),
+});
+
+// Check whether dispatch is permitted right now
+const decision = await fetch(`${pluginsUrl}/api/v1/plugins/preferences/check`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    tenantId: 'local-tenant',
+    recipientId: 'customer-482',
+    channel: 'email',
+    topicKey: 'order_updates',
+  }),
+}).then((r) => r.json());
+
+console.log(decision);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+plugins_url = os.environ.get("CONVEY_PLUGINS_URL", "http://localhost:3001")
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+requests.put(
+    f"{plugins_url}/api/v1/plugins/preferences/customer-482",
+    headers=headers,
+    json={
+        "tenantId": "local-tenant",
+        "team": "local-team",
+        "email": "alice@example.com",
+        "timezone": "America/New_York",
+        "quietHoursStart": "22:00",
+        "quietHoursEnd": "08:00",
+        "channelPreferences": {"email": True, "sms": False},
+        "topicPreferences": {"order_updates": True},
+    },
+    timeout=10,
+)
+
+decision = requests.post(
+    f"{plugins_url}/api/v1/plugins/preferences/check",
+    headers=headers,
+    json={
+        "tenantId": "local-tenant",
+        "recipientId": "customer-482",
+        "channel": "email",
+        "topicKey": "order_updates",
+    },
+    timeout=10,
+).json()
+print(decision)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	pluginsURL := "http://localhost:3001"
+	apiKey := os.Getenv("CONVEY_API_KEY")
+
+	checkBody := []byte(`{
+		"tenantId": "local-tenant",
+		"recipientId": "customer-482",
+		"channel": "email",
+		"topicKey": "order_updates"
+	}`)
+	req, _ := http.NewRequest("POST", pluginsURL+"/api/v1/plugins/preferences/check", bytes.NewReader(checkBody))
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `/check` response:**
+
+```json
+{
+  "success": true,
+  "allowed": true
+}
+```

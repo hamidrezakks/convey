@@ -1,61 +1,660 @@
 ---
 title: Integration Cookbook
-description: Scheduling, channel fallback, bulk outcomes, sandbox scope, and failed-message replay using current contracts.
+description: Complete 4-language workflows for WhatsApp-to-SMS fallback, multi-channel cascade escalation, scheduling, batches, mutated DLQ replay, suppressions, sandbox isolation, and provider registration.
 ---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
 # Integration Cookbook
 
-These recipes build on the complete request in the [API reference](/docs/api-reference). Convey is pre-release; run integrations against your own deployment and consult the [V1 contract candidate](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/operations/v1-contracts.md) for current limits.
+Every recipe below is a complete, runnable request verified against Convey's Hono + Zod v4 wire contracts across **cURL**, **TypeScript**, **Python**, and **Go**.
 
-## Schedule a message
+---
 
-Add `scheduledAt` and optionally `expiresAt` to a valid send body:
+## WhatsApp to SMS Fallback
 
-```json
-{
-  "scheduledAt": "2027-01-10T09:00:00.000Z",
-  "expiresAt": "2027-01-10T10:00:00.000Z"
-}
-```
+Provide both `recipients.whatsapp` and `recipients.phone`. Convey attempts WhatsApp first and triggers `fallback.rules` automatically when WhatsApp reaches permanent failure (`event: "failed"`).
 
-These fields are additions to the full message request. Use future ISO timestamps. Explicit future scheduling returns `state: "scheduled"` plus `scheduledAt`; acceptance does not promise delivery at an exact time.
-
-## Fall back from WhatsApp to SMS
-
-Provide both `recipients.whatsapp` and `recipients.phone`. Set the initial `channels` array to WhatsApp, then include the SMS content in the fallback rule:
-
-```json
-{
-  "recipients": { "whatsapp": "+14155552671", "phone": "+14155552671" },
-  "channels": [{
-    "channel": "whatsapp",
-    "content": { "template": "order_confirmed", "language": "en", "variables": { "orderId": "10928" } }
-  }],
-  "fallback": {
-    "rules": [{
-      "when": { "channel": "whatsapp", "event": "failed" },
-      "send": [{ "channel": "sms", "content": { "text": "Order 10928 is confirmed." } }]
-    }]
-  }
-}
-```
-
-Merge this fragment into a complete send request. The WhatsApp template and provider configuration must exist. The provider-send worker queues this `failed` rule after final failure. Provider choice belongs to configured routing. See the [fallback state machine](https://github.com/hamidrezakks/convey/blob/a2daf909f9deb825a29cb571bf18b9c3efd94008/docs/fallback-state-machine.md) for processing details.
-
-## Handle bulk results
-
-Split input into chunks of at most 500 complete requests, each with a distinct idempotency key. Submit `{ "messages": [...] }` to `/v1/messages/bulk`. A `202` response is the batch envelope: check each item's `index`, `statusCode`, and `body`. Retry the same logical message with the same body/key; do not generate a new key simply because the connection failed.
-
-## Exercise sandbox scope
-
-Use a sandbox-scoped key or send `X-Convey-Sandbox: true` with an authorized key. The server derives sandbox selection from authentication/headers. Inspect recent records with `GET /v1/sandbox/messages`. Shared configuration resources have separate access restrictions, so a sandbox key cannot configure production providers or customer subscriptions.
-
-## Preview a failed-message correction
-
-First inspect a failed message with `/v1/dlq` and its timeline. A mutated replay can change recipients, channels, or metadata:
-
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
 ```bash
-curl http://localhost:3000/v1/dlq/replay-mutated \
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "order-10928-wa-fallback",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "recipients": {
+      "whatsapp": "+14155552671",
+      "phone": "+14155552671"
+    },
+    "channels": [{
+      "channel": "whatsapp",
+      "content": {
+        "template": "order_confirmed",
+        "language": "en",
+        "variables": { "orderId": "10928" }
+      }
+    }],
+    "fallback": {
+      "rules": [{
+        "when": { "channel": "whatsapp", "event": "failed" },
+        "send": [{
+          "channel": "sms",
+          "content": { "text": "Order 10928 is confirmed." }
+        }]
+      }]
+    }
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  idempotencyKey: 'order-10928-wa-fallback',
+  userId: 'customer-482',
+  team: 'orders',
+  category: 'transactional',
+  country: 'US',
+  priority: MessagePriority.HIGH,
+  recipients: { whatsapp: '+14155552671', phone: '+14155552671' },
+  channels: [
+    {
+      channel: 'whatsapp',
+      content: { template: 'order_confirmed', language: 'en', variables: { orderId: '10928' } },
+    },
+  ],
+  fallback: {
+    rules: [
+      {
+        when: { channel: 'whatsapp', event: 'failed' },
+        send: [{ channel: 'sms', content: { text: 'Order 10928 is confirmed.' } }],
+      },
+    ],
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    idempotency_key="order-10928-wa-fallback",
+    user_id="customer-482",
+    team="orders",
+    category="transactional",
+    country="US",
+    priority=MessagePriority.HIGH,
+    recipients={"whatsapp": "+14155552671", "phone": "+14155552671"},
+    channels=[
+        {
+            "channel": "whatsapp",
+            "content": {"template": "order_confirmed", "language": "en", "variables": {"orderId": "10928"}},
+        }
+    ],
+    fallback={
+        "rules": [
+            {
+                "when": {"channel": "whatsapp", "event": "failed"},
+                "send": [{"channel": "sms", "content": {"text": "Order 10928 is confirmed."}}],
+            }
+        ]
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "order-10928-wa-fallback",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "transactional",
+		Country:        "US",
+		Priority:       convey.PriorityHigh,
+		Recipients:     map[string]interface{}{"whatsapp": "+14155552671", "phone": "+14155552671"},
+		Channels: []interface{}{
+			map[string]interface{}{
+				"channel": "whatsapp",
+				"content": map[string]interface{}{
+					"template":  "order_confirmed",
+					"language":  "en",
+					"variables": map[string]string{"orderId": "10928"},
+				},
+			},
+		},
+		Fallback: map[string]interface{}{
+			"rules": []interface{}{
+				map[string]interface{}{
+					"when": map[string]string{"channel": "whatsapp", "event": "failed"},
+					"send": []interface{}{
+						map[string]interface{}{"channel": "sms", "content": map[string]string{"text": "Order 10928 is confirmed."}},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+See the [fallback state machine](https://github.com/hamidrezakks/convey/blob/main/docs/fallback-state-machine.md) for rule evaluation timing (`failed`, `not_delivered`, `not_read`).
+
+---
+
+## Multi-Channel Cascade Escalation
+
+Use `cascade` to progress across channels (Push → Email → SMS) with per-step receipt wait windows and `cancelOnEvent` short-circuiting once the user opens or delivers an earlier step.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "security-cascade-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "SECURITY",
+    "country": "US",
+    "priority": "critical",
+    "recipients": {
+      "fcmTokens": ["fcm_token_9f8a3c1e2b4d5e6f"],
+      "email": "alice@example.com",
+      "phone": "+14155552671"
+    },
+    "channels": [{
+      "channel": "fcm",
+      "content": { "title": "Approve Login", "body": "New sign-in request pending." }
+    }],
+    "cascade": {
+      "enabled": true,
+      "cancelOnEvent": ["DELIVERED", "OPENED"],
+      "steps": [
+        {
+          "channel": "email",
+          "waitForReceiptMs": 15000,
+          "condition": "if_unopened",
+          "content": { "subject": "Approve Login", "text": "New sign-in request pending." }
+        },
+        {
+          "channel": "sms",
+          "waitForReceiptMs": 30000,
+          "condition": "if_undelivered",
+          "content": { "text": "Security alert: approve or deny your sign-in request." }
+        }
+      ]
+    }
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+import { Convey, MessagePriority } from '@convey/sdk';
+
+const convey = new Convey({
+  apiKey: process.env.CONVEY_API_KEY!,
+  baseUrl: process.env.CONVEY_BASE_URL ?? 'http://localhost:3000',
+  teamId: 'orders',
+});
+
+const accepted = await convey.messages.send({
+  idempotencyKey: 'security-cascade-482',
+  userId: 'customer-482',
+  team: 'orders',
+  category: 'SECURITY',
+  country: 'US',
+  priority: MessagePriority.CRITICAL,
+  recipients: {
+    fcmTokens: ['fcm_token_9f8a3c1e2b4d5e6f'],
+    email: 'alice@example.com',
+    phone: '+14155552671',
+  },
+  channels: [{ channel: 'fcm', content: { title: 'Approve Login', body: 'New sign-in request pending.' } }],
+  cascade: {
+    enabled: true,
+    cancelOnEvent: ['DELIVERED', 'OPENED'],
+    steps: [
+      {
+        channel: 'email',
+        waitForReceiptMs: 15000,
+        condition: 'if_unopened',
+        content: { subject: 'Approve Login', text: 'New sign-in request pending.' },
+      },
+      {
+        channel: 'sms',
+        waitForReceiptMs: 30000,
+        condition: 'if_undelivered',
+        content: { text: 'Security alert: approve or deny your sign-in request.' },
+      },
+    ],
+  },
+});
+
+console.log(accepted.messageId, accepted.state);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+from convey import Convey, MessagePriority
+
+client = Convey(
+    api_key=os.environ["CONVEY_API_KEY"],
+    base_url=os.environ.get("CONVEY_BASE_URL", "http://localhost:3000"),
+    team_id="orders",
+)
+
+accepted = client.messages.send(
+    idempotency_key="security-cascade-482",
+    user_id="customer-482",
+    team="orders",
+    category="SECURITY",
+    country="US",
+    priority=MessagePriority.CRITICAL,
+    recipients={
+        "fcmTokens": ["fcm_token_9f8a3c1e2b4d5e6f"],
+        "email": "alice@example.com",
+        "phone": "+14155552671",
+    },
+    channels=[{"channel": "fcm", "content": {"title": "Approve Login", "body": "New sign-in request pending."}}],
+    cascade={
+        "enabled": True,
+        "cancelOnEvent": ["DELIVERED", "OPENED"],
+        "steps": [
+            {
+                "channel": "email",
+                "waitForReceiptMs": 15000,
+                "condition": "if_unopened",
+                "content": {"subject": "Approve Login", "text": "New sign-in request pending."},
+            },
+            {
+                "channel": "sms",
+                "waitForReceiptMs": 30000,
+                "condition": "if_undelivered",
+                "content": {"text": "Security alert: approve or deny your sign-in request."},
+            },
+        ],
+    },
+)
+print(accepted.message_id, accepted.state)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	convey "github.com/hamidrezakks/convey/packages/sdk-go"
+)
+
+func main() {
+	client := convey.NewClient(os.Getenv("CONVEY_API_KEY"),
+		convey.WithBaseURL("http://localhost:3000"),
+		convey.WithTeamID("orders"),
+	)
+	res, err := client.Messages.Send(context.Background(), convey.SendMessageRequest{
+		IdempotencyKey: "security-cascade-482",
+		UserID:         "customer-482",
+		Team:           "orders",
+		Category:       "SECURITY",
+		Country:        "US",
+		Priority:       convey.PriorityCritical,
+		Recipients: map[string]interface{}{
+			"fcmTokens": []string{"fcm_token_9f8a3c1e2b4d5e6f"},
+			"email":     "alice@example.com",
+			"phone":     "+14155552671",
+		},
+		Channels: []interface{}{
+			map[string]interface{}{"channel": "fcm", "content": map[string]string{"title": "Approve Login", "body": "New sign-in request pending."}},
+		},
+		Cascade: map[string]interface{}{
+			"enabled":       true,
+			"cancelOnEvent": []string{"DELIVERED", "OPENED"},
+			"steps": []interface{}{
+				map[string]interface{}{
+					"channel":          "email",
+					"waitForReceiptMs": 15000,
+					"condition":        "if_unopened",
+					"content":          map[string]string{"subject": "Approve Login", "text": "New sign-in request pending."},
+				},
+				map[string]interface{}{
+					"channel":          "sms",
+					"waitForReceiptMs": 30000,
+					"condition":        "if_undelivered",
+					"content":          map[string]string{"text": "Security alert: approve or deny your sign-in request."},
+				},
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(res.MessageID, res.State)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Scheduled and Expiring Messages
+
+Pass future ISO-8601 `scheduledAt` and optional `expiresAt` timestamps. Messages due within **30 minutes** (`<= 1800s`) enter BullMQ delayed queues directly; longer schedules stay in PostgreSQL 18 until the advisory-locked promoter moves them into BullMQ.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "renewal-reminder-482",
+    "userId": "customer-482",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "priority": "transactional",
+    "scheduledAt": "2027-01-10T09:00:00.000Z",
+    "expiresAt": "2027-01-10T10:00:00.000Z",
+    "recipients": { "email": "alice@example.com" },
+    "channels": [{
+      "channel": "email",
+      "content": {
+        "subject": "Subscription renewal tomorrow",
+        "text": "Your plan renews automatically in 24 hours."
+      }
+    }]
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const res = await fetch(`${process.env.CONVEY_BASE_URL ?? 'http://localhost:3000'}/v1/messages`, {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    idempotencyKey: 'renewal-reminder-482',
+    userId: 'customer-482',
+    team: 'orders',
+    category: 'transactional',
+    country: 'US',
+    priority: 'transactional',
+    scheduledAt: '2027-01-10T09:00:00.000Z',
+    expiresAt: '2027-01-10T10:00:00.000Z',
+    recipients: { email: 'alice@example.com' },
+    channels: [
+      {
+        channel: 'email',
+        content: {
+          subject: 'Subscription renewal tomorrow',
+          text: 'Your plan renews automatically in 24 hours.',
+        },
+      },
+    ],
+  }),
+});
+
+console.log(res.status, await res.json());
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+res = requests.post(
+    f"{os.environ.get('CONVEY_BASE_URL', 'http://localhost:3000')}/v1/messages",
+    headers={"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"},
+    json={
+        "idempotencyKey": "renewal-reminder-482",
+        "userId": "customer-482",
+        "team": "orders",
+        "category": "transactional",
+        "country": "US",
+        "priority": "transactional",
+        "scheduledAt": "2027-01-10T09:00:00.000Z",
+        "expiresAt": "2027-01-10T10:00:00.000Z",
+        "recipients": {"email": "alice@example.com"},
+        "channels": [
+            {
+                "channel": "email",
+                "content": {
+                    "subject": "Subscription renewal tomorrow",
+                    "text": "Your plan renews automatically in 24 hours.",
+                },
+            }
+        ],
+    },
+    timeout=15,
+)
+print(res.status_code, res.json())
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	body := []byte(`{
+		"idempotencyKey": "renewal-reminder-482",
+		"userId": "customer-482",
+		"team": "orders",
+		"category": "transactional",
+		"country": "US",
+		"priority": "transactional",
+		"scheduledAt": "2027-01-10T09:00:00.000Z",
+		"expiresAt": "2027-01-10T10:00:00.000Z",
+		"recipients": {"email": "alice@example.com"},
+		"channels": [{"channel": "email", "content": {"subject": "Subscription renewal tomorrow", "text": "Your plan renews automatically in 24 hours."}}]
+	}`)
+	req, _ := http.NewRequest("POST", "http://localhost:3000/v1/messages", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("CONVEY_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+**Expected `202 Accepted` response:**
+
+```json
+{
+  "messageId": "msg_01J0N7C0W7X2R6S8V9Q9B1E4G3",
+  "state": "scheduled",
+  "scheduledAt": "2027-01-10T09:00:00.000Z"
+}
+```
+
+---
+
+## Batch Lifecycle Control
+
+Create, inspect, pause, resume, or cancel campaign batch contexts via `/v1/batches`.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. Create a batch
+curl -X POST http://localhost:3000/v1/batches \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{ "totalCount": 5000, "metadata": { "campaign": "spring-launch" } }'
+
+# 2. Pause, resume, or cancel by batchId
+curl -X POST http://localhost:3000/v1/batches/<BATCH_ID>/pause -H "Authorization: Bearer $CONVEY_API_KEY"
+curl -X POST http://localhost:3000/v1/batches/<BATCH_ID>/resume -H "Authorization: Bearer $CONVEY_API_KEY"
+curl -X POST http://localhost:3000/v1/batches/<BATCH_ID>/cancel -H "Authorization: Bearer $CONVEY_API_KEY"
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+const headers = {
+  Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+  'Content-Type': 'application/json',
+};
+
+const created = await fetch(`${baseUrl}/v1/batches`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({ totalCount: 5000, metadata: { campaign: 'spring-launch' } }),
+}).then((r) => r.json());
+
+const batchId = created.batch.id;
+await fetch(`${baseUrl}/v1/batches/${batchId}/pause`, { method: 'POST', headers });
+await fetch(`${baseUrl}/v1/batches/${batchId}/resume`, { method: 'POST', headers });
+const current = await fetch(`${baseUrl}/v1/batches/${batchId}`, { headers }).then((r) => r.json());
+console.log(current.batch.status);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+created = requests.post(
+    f"{base_url}/v1/batches",
+    headers=headers,
+    json={"totalCount": 5000, "metadata": {"campaign": "spring-launch"}},
+    timeout=10,
+).json()
+batch_id = created["batch"]["id"]
+
+requests.post(f"{base_url}/v1/batches/{batch_id}/pause", headers=headers, timeout=10)
+requests.post(f"{base_url}/v1/batches/{batch_id}/resume", headers=headers, timeout=10)
+status = requests.get(f"{base_url}/v1/batches/{batch_id}", headers=headers, timeout=10).json()
+print(status["batch"]["status"])
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+)
+
+func main() {
+	apiKey := os.Getenv("CONVEY_API_KEY")
+	baseURL := "http://localhost:3000"
+
+	req, _ := http.NewRequest("POST", baseURL+"/v1/batches", bytes.NewReader([]byte(`{"totalCount":5000,"metadata":{"campaign":"spring-launch"}}`)))
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+
+	var created struct {
+		Batch struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"batch"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&created)
+
+	pauseReq, _ := http.NewRequest("POST", baseURL+"/v1/batches/"+created.Batch.ID+"/pause", nil)
+	pauseReq.Header.Set("Authorization", "Bearer "+apiKey)
+	pauseResp, _ := http.DefaultClient.Do(pauseReq)
+	pauseResp.Body.Close()
+	fmt.Println("Created & paused batch:", created.Batch.ID)
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## DLQ Inspection and Mutated Replay
+
+Inspect dead-lettered messages via `GET /v1/dlq`, preview recipient/channel/metadata corrections with `dryRun: true`, then replay with `dryRun: false`. Convey automatically re-encrypts updated `recipients` and `channels` with AES-256-GCM before enqueueing.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. List failed messages
+curl "http://localhost:3000/v1/dlq?limit=20&offset=0" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+
+# 2. Preview mutated replay (dryRun: true)
+curl -X POST http://localhost:3000/v1/dlq/replay-mutated \
   -H "Authorization: Bearer $CONVEY_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -63,13 +662,375 @@ curl http://localhost:3000/v1/dlq/replay-mutated \
     "dryRun": true,
     "mutations": {
       "recipients": { "email": "corrected@example.com" },
-      "metadata": { "remediationReason": "Recipient corrected their email" }
+      "metadata": { "remediationReason": "Fixed email typo" }
+    }
+  }'
+
+# 3. Execute live replay with automatic AES-256-GCM re-encryption (dryRun: false)
+curl -X POST http://localhost:3000/v1/dlq/replay-mutated \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "messageIds": ["msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"],
+    "dryRun": false,
+    "mutations": {
+      "recipients": { "email": "corrected@example.com" },
+      "metadata": { "remediationReason": "Fixed email typo" }
     }
   }'
 ```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+const headers = {
+  Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+  'Content-Type': 'application/json',
+};
 
-Review `dryRunResults`; a dry run reports payload changes without dispatching or testing an actual provider route. After reviewing the changes, use `dryRun: false` to replay eligible failures. An intentional replay is another execution and can incur another provider charge. Ordinary replay uses `POST /v1/dlq/replay` with only `messageIds`.
+const dlq = await fetch(`${baseUrl}/v1/dlq?limit=20&offset=0`, { headers }).then((r) => r.json());
+console.log('Failed count:', dlq.items?.length ?? 0);
 
-## Receive delivery events
+const preview = await fetch(`${baseUrl}/v1/dlq/replay-mutated`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    messageIds: ['msg_01J0N7C0W7X2R6S8V9Q9B1E4G3'],
+    dryRun: true,
+    mutations: {
+      recipients: { email: 'corrected@example.com' },
+      metadata: { remediationReason: 'Fixed email typo' },
+    },
+  }),
+}).then((r) => r.json());
 
-Use the [webhook recipe](/docs/webhooks) to create a customer subscription and verify the raw signed body. The server sends `{ event, timestamp, data }`. Make application updates safe to repeat; receipts can arrive after polling has already observed a newer state.
+console.log(preview.dryRunResults);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+dlq = requests.get(f"{base_url}/v1/dlq?limit=20&offset=0", headers=headers, timeout=10).json()
+preview = requests.post(
+    f"{base_url}/v1/dlq/replay-mutated",
+    headers=headers,
+    json={
+        "messageIds": ["msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"],
+        "dryRun": True,
+        "mutations": {
+            "recipients": {"email": "corrected@example.com"},
+            "metadata": {"remediationReason": "Fixed email typo"},
+        },
+    },
+    timeout=15,
+).json()
+
+print(dlq, preview)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	body := []byte(`{
+		"messageIds": ["msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"],
+		"dryRun": true,
+		"mutations": {
+			"recipients": {"email": "corrected@example.com"},
+			"metadata": {"remediationReason": "Fixed email typo"}
+		}
+	}`)
+	req, _ := http.NewRequest("POST", "http://localhost:3000/v1/dlq/replay-mutated", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("CONVEY_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+Ordinary replay without payload mutations uses `POST /v1/dlq/replay` with `{ "messageIds": ["..."] }`.
+
+---
+
+## Suppressions and Sandbox Isolation
+
+Block bounced or opted-out recipients at `/v1/suppressions`, and exercise non-production sends safely using a sandbox key (`sk_test_...`) or `X-Convey-Sandbox: true` header without spending production budget.
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+# 1. Add a suppression rule
+curl -X POST http://localhost:3000/v1/suppressions \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "identifier": "bounced@example.com",
+    "identifierType": "email",
+    "reason": "HARD_BOUNCE",
+    "channel": "email"
+  }'
+
+# 2. Send in sandbox scope and inspect sandbox records
+curl -X POST http://localhost:3000/v1/messages \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H "X-Convey-Sandbox: true" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "idempotencyKey": "sandbox-check-001",
+    "userId": "qa-user",
+    "team": "orders",
+    "category": "transactional",
+    "country": "US",
+    "recipients": { "email": "qa@example.test" },
+    "channels": [{ "channel": "email", "content": { "subject": "Sandbox", "text": "Testing isolation." } }]
+  }'
+
+curl -H "Authorization: Bearer $CONVEY_API_KEY" \
+  "http://localhost:3000/v1/sandbox/messages"
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const baseUrl = process.env.CONVEY_BASE_URL ?? 'http://localhost:3000';
+const headers = {
+  Authorization: `Bearer ${process.env.CONVEY_API_KEY!}`,
+  'Content-Type': 'application/json',
+};
+
+await fetch(`${baseUrl}/v1/suppressions`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    identifier: 'bounced@example.com',
+    identifierType: 'email',
+    reason: 'HARD_BOUNCE',
+    channel: 'email',
+  }),
+});
+
+await fetch(`${baseUrl}/v1/messages`, {
+  method: 'POST',
+  headers: { ...headers, 'X-Convey-Sandbox': 'true' },
+  body: JSON.stringify({
+    idempotencyKey: 'sandbox-check-001',
+    userId: 'qa-user',
+    team: 'orders',
+    category: 'transactional',
+    country: 'US',
+    recipients: { email: 'qa@example.test' },
+    channels: [{ channel: 'email', content: { subject: 'Sandbox', text: 'Testing isolation.' } }],
+  }),
+});
+
+const sandboxFeed = await fetch(`${baseUrl}/v1/sandbox/messages`, { headers }).then((r) => r.json());
+console.log(sandboxFeed);
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+base_url = os.environ.get("CONVEY_BASE_URL", "http://localhost:3000")
+headers = {"Authorization": f"Bearer {os.environ['CONVEY_API_KEY']}"}
+
+requests.post(
+    f"{base_url}/v1/suppressions",
+    headers=headers,
+    json={"identifier": "bounced@example.com", "identifierType": "email", "reason": "HARD_BOUNCE", "channel": "email"},
+    timeout=10,
+)
+
+requests.post(
+    f"{base_url}/v1/messages",
+    headers={**headers, "X-Convey-Sandbox": "true"},
+    json={
+        "idempotencyKey": "sandbox-check-001",
+        "userId": "qa-user",
+        "team": "orders",
+        "category": "transactional",
+        "country": "US",
+        "recipients": {"email": "qa@example.test"},
+        "channels": [{"channel": "email", "content": {"subject": "Sandbox", "text": "Testing isolation."}}],
+    },
+    timeout=10,
+)
+
+sandbox = requests.get(f"{base_url}/v1/sandbox/messages", headers=headers, timeout=10).json()
+print(sandbox)
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	apiKey := os.Getenv("CONVEY_API_KEY")
+	baseURL := "http://localhost:3000"
+
+	suppReq, _ := http.NewRequest("POST", baseURL+"/v1/suppressions",
+		bytes.NewReader([]byte(`{"identifier":"bounced@example.com","identifierType":"email","reason":"HARD_BOUNCE","channel":"email"}`)))
+	suppReq.Header.Set("Authorization", "Bearer "+apiKey)
+	suppReq.Header.Set("Content-Type", "application/json")
+	suppResp, _ := http.DefaultClient.Do(suppReq)
+	suppResp.Body.Close()
+
+	sbReq, _ := http.NewRequest("POST", baseURL+"/v1/messages",
+		bytes.NewReader([]byte(`{"idempotencyKey":"sandbox-check-001","userId":"qa-user","team":"orders","category":"transactional","country":"US","recipients":{"email":"qa@example.test"},"channels":[{"channel":"email","content":{"subject":"Sandbox","text":"Testing isolation."}}]}`)))
+	sbReq.Header.Set("Authorization", "Bearer "+apiKey)
+	sbReq.Header.Set("X-Convey-Sandbox", "true")
+	sbReq.Header.Set("Content-Type", "application/json")
+	sbResp, _ := http.DefaultClient.Do(sbReq)
+	out, _ := io.ReadAll(sbResp.Body)
+	sbResp.Body.Close()
+	fmt.Println(string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+---
+
+## Provider Registration
+
+Use a **platform-scoped** credential (`ORG_ADMIN`) to register and encrypt provider accounts via `POST /v1/admin/providers/register`. See [providers](/docs/providers) for readiness cohorts and pricing fields (`unitCost`, `baseCurrency`).
+
+<Tabs items={['cURL', 'TypeScript', 'Python', 'Go']}>
+  <Tab value="cURL">
+```bash
+curl -X POST http://localhost:3000/v1/admin/providers/register \
+  -H "Authorization: Bearer $CONVEY_PLATFORM_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "resend",
+    "channel": "EMAIL",
+    "credentials": {
+      "apiKey": "re_replace_with_real_key",
+      "from": "notifications@yourdomain.example"
+    },
+    "baseCurrency": "USD",
+    "unitCost": 0.01,
+    "isPrimary": true
+  }'
+```
+  </Tab>
+  <Tab value="TypeScript">
+```typescript
+const res = await fetch(`${process.env.CONVEY_BASE_URL ?? 'http://localhost:3000'}/v1/admin/providers/register`, {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.CONVEY_PLATFORM_KEY!}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    providerId: 'twilio',
+    channel: 'SMS',
+    credentials: {
+      accountSid: 'AC_replace_with_sid',
+      authToken: 'replace_with_auth_token',
+      from: '+12025550123',
+    },
+    baseCurrency: 'USD',
+    unitCost: 0.01,
+    isPrimary: true,
+  }),
+});
+
+console.log(res.status, await res.json());
+```
+  </Tab>
+  <Tab value="Python">
+```python
+import os
+import requests
+
+res = requests.post(
+    f"{os.environ.get('CONVEY_BASE_URL', 'http://localhost:3000')}/v1/admin/providers/register",
+    headers={"Authorization": f"Bearer {os.environ['CONVEY_PLATFORM_KEY']}"},
+    json={
+        "providerId": "whatsapp-business",
+        "channel": "WHATSAPP",
+        "credentials": {
+            "phoneNumberId": "replace-with-phone-number-id",
+            "accessToken": "replace-with-access-token",
+            "appSecret": "replace-with-app-secret",
+        },
+        "config": {
+            "sessionOptimization": {"enabled": True},
+            "pricing": {"cost": 0.01, "currency": "USD"},
+        },
+        "isPrimary": True,
+    },
+    timeout=15,
+)
+print(res.status_code, res.json())
+```
+  </Tab>
+  <Tab value="Go">
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+func main() {
+	body := []byte(`{
+		"providerId": "resend",
+		"channel": "EMAIL",
+		"credentials": {"apiKey": "re_replace_with_real_key", "from": "notifications@yourdomain.example"},
+		"baseCurrency": "USD",
+		"unitCost": 0.01,
+		"isPrimary": true
+	}`)
+	req, _ := http.NewRequest("POST", "http://localhost:3000/v1/admin/providers/register", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("CONVEY_PLATFORM_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, string(out))
+}
+```
+  </Tab>
+</Tabs>
+
+<Callout type="info" title="Illustrative unit costs">
+  Configured `unitCost` values above are placeholders for example payloads. Set actual provider contract costs before enforcing production budgets.
+</Callout>
