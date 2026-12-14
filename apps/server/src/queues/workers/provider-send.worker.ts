@@ -418,6 +418,10 @@ export async function handleSendException(
   });
 }
 
+class MissingPricingConfigError extends Error {
+  readonly code = 'MISSING_PRICING_CONFIG';
+}
+
 export async function processProviderSendJob(data: SendJobData): Promise<void> {
   const now = new Date();
   const startTime = performance.now();
@@ -448,6 +452,8 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
     return;
   }
 
+  let providerCallStarted = false;
+  let reservationId: string | undefined;
   try {
     await LeakyBucketGovernor.acquireSlot(targetProviderId, 100);
     await chaosEngine.executeFaultInjection(targetProviderId);
@@ -477,10 +483,10 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
       providerConfig,
     );
 
-    let reservationId: string | undefined;
     if (!msg.isSandbox) {
-      if (process.env.NODE_ENV === 'production' && !providerConfig?.pricing)
-        throw new Error('Configure provider pricing before production sends');
+      if (process.env.NODE_ENV === 'production' && !providerConfig?.pricing) {
+        throw new MissingPricingConfigError('Configure provider pricing before production sends');
+      }
       const rate = providerConfig?.pricing
         ? validateProviderPrice(providerConfig.pricing)
         : getProviderRate(adapter.id);
@@ -519,6 +525,7 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
       reservationId = reservation.id;
     }
     // No SQL transaction or lock is held while calling the external provider.
+    providerCallStarted = true;
     const { result, retryAfterMs } = await captureProviderRetryAfter(() => adapter.send(sendOptions, providerConfig));
     if (result.error?.category === ErrorCategory.RATE_LIMITED && retryAfterMs) result.error.retryAfterMs = retryAfterMs;
     if (reservationId) {
@@ -572,7 +579,67 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
       }
     }
   } catch (err: unknown) {
-    await handleSendException(data, attemptId, targetProviderId, (err as Error).message, now);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    if (err instanceof MissingPricingConfigError || errMsg.includes('Invalid provider credential envelope')) {
+      await handlePermanentFailure({
+        data,
+        adapterId: adapter.id,
+        error: {
+          code: err instanceof MissingPricingConfigError ? 'MISSING_PRICING_CONFIG' : 'INVALID_CREDENTIALS',
+          message: errMsg,
+        },
+        errorCategory: ErrorCategory.PERMANENT,
+        isTransient: false,
+        latencyMs: Math.round(performance.now() - startTime),
+        msg,
+        attemptId,
+        now,
+      });
+      return;
+    }
+
+    const latencyMs = Math.round(performance.now() - startTime);
+    if (!providerCallStarted) {
+      if (reservationId) {
+        await BudgetService.settle(reservationId, 'released').catch(() => {});
+      }
+      if (data.attemptNo < 3) {
+        await handleTransientFailure({
+          data,
+          adapterId: adapter.id,
+          error: { code: 'PRE_SEND_EXCEPTION', message: errMsg, category: ErrorCategory.TRANSIENT },
+          latencyMs,
+          attemptId,
+          now,
+        });
+      } else {
+        await handlePermanentFailure({
+          data,
+          adapterId: adapter.id,
+          error: { code: 'PRE_SEND_EXCEPTION', message: errMsg },
+          errorCategory: ErrorCategory.TRANSIENT,
+          isTransient: true,
+          latencyMs,
+          msg,
+          attemptId,
+          now,
+        });
+      }
+      return;
+    }
+
+    // Post-send exception: provider outcome is ambiguous — retain budget hold, do not retry, fail message if no sibling active attempt.
+    await handlePermanentFailure({
+      data,
+      adapterId: adapter.id,
+      error: { code: 'EXCEPTION', message: errMsg },
+      errorCategory: ErrorCategory.UNKNOWN,
+      isTransient: false,
+      latencyMs,
+      msg,
+      attemptId,
+      now,
+    });
   }
 }
 

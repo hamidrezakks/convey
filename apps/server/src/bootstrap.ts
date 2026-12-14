@@ -2,15 +2,13 @@ import { eq } from 'drizzle-orm';
 import { db, queryClient } from './db';
 import { ensureMonthlyPartitions, startPartitionMaintenanceLoop } from './db/partitions';
 import { providers } from './db/schema';
+import { validateProviderPrice } from './modules/policies/provider-pricing';
 import { ProviderRegistry, startProviderSelfHealingLoop } from './modules/providers/core/provider-registry';
-import { selfHealingEngine } from './modules/providers/core/self-healing';
 import { startMetricsFlusher } from './modules/reports/reporting.service';
 import { redisClient } from './queues/connection';
 import { listenProviderConfigUpdates, setupConfiguredProviderWorkers } from './queues/provider-queues';
 import { startOutboxPruneLoop, startOutboxRelayLoop } from './queues/workers/outbox-relay.worker';
 import { startScheduledPromoterLoop } from './queues/workers/scheduled-promoter.worker';
-import { consensusAuditGuard } from './utils/consensus-auditor';
-import { geoReplicationManager } from './utils/geo-replication';
 import { logger } from './utils/logger';
 import { decryptProviderCredentials } from './utils/payload-encryption';
 import { appReadiness, ComponentStatus, PartitionStatus, WorkerState } from './utils/readiness';
@@ -57,6 +55,16 @@ export async function bootstrapService(): Promise<void> {
     for (const p of dbProviders) {
       const creds = decryptProviderCredentials(p.credentials);
       const cfg = (p.config as Record<string, unknown>) || {};
+      if (process.env.NODE_ENV === 'production') {
+        try {
+          validateProviderPrice(cfg.pricing);
+        } catch (err: unknown) {
+          logger.error('Bootstrap', `Enabled provider '${p.id}' has missing or invalid pricing in production`, {
+            providerId: p.id,
+            error: (err as Error).message,
+          });
+        }
+      }
       configMap[p.id] = { ...cfg, ...creds };
     }
   } catch (err: unknown) {
@@ -94,18 +102,11 @@ export async function bootstrapService(): Promise<void> {
     startPartitionMaintenanceLoop();
 
     startProviderSelfHealingLoop();
-    selfHealingEngine.startSelfHealingLoop();
-    geoReplicationManager.startHeartbeatLoop();
-    consensusAuditGuard.auditAndHealState(
-      'cluster_consensus_init',
-      { region: 'primary', status: 'active', updatedAt: Date.now() },
-      { region: 'secondary', status: 'active', updatedAt: Date.now() },
-    );
     appReadiness.setActiveWorker('providerSelfHealing', WorkerState.RUNNING);
 
     logger.info(
       'Bootstrap',
-      'Started outbox relay, outbox pruner, scheduled promoter, metrics flusher, partition maintenance, self-healing, geo-replication, and consensus audit loops',
+      'Started outbox relay, outbox pruner, scheduled promoter, metrics flusher, partition maintenance, and provider self-healing loops',
     );
   }
 

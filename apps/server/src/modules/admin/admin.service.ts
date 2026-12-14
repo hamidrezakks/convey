@@ -19,6 +19,7 @@ import {
   type TraceSpan,
 } from '@convey/shared';
 import { and, count, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { env } from '../../config/env';
 import { db } from '../../db';
 import {
   type Message,
@@ -49,7 +50,7 @@ import { computePartitionWindow, fetchMessageByPublicId, MessagingService } from
 import type { SendMessageRequest } from '../messaging/messaging.types';
 import { validateProviderPrice } from '../policies/provider-pricing';
 import { CircuitState as InternalCircuitState, providerCircuitBreaker } from '../providers/core/circuit-breaker';
-import { selfHealingEngine } from '../providers/core/self-healing';
+import { ProviderRegistry } from '../providers/core/provider-registry';
 import { getProviderBaseCurrency, getProviderRate, getProviderUnitCost } from '../providers/core/smart-router';
 import {
   maskProxyConfig,
@@ -557,7 +558,7 @@ export class AdminService {
    * Triggers a synthetic canary self-healing probe for a provider
    */
   public async triggerCanaryProbe(providerId: string) {
-    const result = await selfHealingEngine.executeSyntheticProbe(providerId);
+    const result = await ProviderRegistry.probeProviderHealth(providerId);
     return {
       providerId,
       timestamp: new Date().toISOString(),
@@ -1426,6 +1427,12 @@ export class AdminService {
         pricing: validateProviderPrice({ cost: data.unitCost, currency: baseCurrency }),
       };
     if (incomingConfig.pricing !== undefined) validateProviderPrice(incomingConfig.pricing);
+    if (
+      (env.NODE_ENV === 'production' || process.env.NODE_ENV === 'production') &&
+      incomingConfig.pricing === undefined
+    ) {
+      throw new Error('Production requires explicit provider pricing (unitCost or config.pricing)');
+    }
     const newConfig = {
       id:
         existingIndex >= 0

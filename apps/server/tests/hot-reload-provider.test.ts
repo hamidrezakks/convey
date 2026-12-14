@@ -108,18 +108,21 @@ describe('Provider Lifecycle & Resiliency Engine Suite', () => {
     const chatProbe = await ProviderRegistry.probeProviderHealth('discord', {
       webhookUrl: 'https://discord.com/api/webhooks/probe/test',
     });
-    expect(chatProbe.healthy).toBe(true);
+    expect(chatProbe.healthy).toBe(false);
+    expect(chatProbe.unsupported).toBe(true);
 
     const smsProbe = await ProviderRegistry.probeProviderHealth('twilio', {
       accountSid: 'AC123',
       authToken: 'secret',
     });
-    expect(smsProbe.healthy).toBe(true);
+    expect(smsProbe.healthy).toBe(false);
+    expect(smsProbe.unsupported).toBe(true);
 
     const toolProbe = await ProviderRegistry.probeProviderHealth('pagerduty', {
       routingKey: 'pd_key_123',
     });
-    expect(toolProbe.healthy).toBe(true);
+    expect(toolProbe.healthy).toBe(false);
+    expect(toolProbe.unsupported).toBe(true);
   });
 
   test('getStateHistory tracks provider state transitions with reasons', async () => {
@@ -132,22 +135,28 @@ describe('Provider Lifecycle & Resiliency Engine Suite', () => {
     expect(history.some((h) => h.state === ProviderState.ACTIVE)).toBe(true);
   });
 
-  test('checkDegradedProvidersSelfHealing automatically recovers degraded providers', async () => {
+  test('checkDegradedProvidersSelfHealing leaves circuits open unless adapter.probeHealth succeeds', async () => {
     await ProviderRegistry.initializeProvider('discord', {
       webhookUrl: 'https://discord.com/api/webhooks/self-heal/test',
     });
 
-    // Manually mark provider degraded via Circuit Breaker trip
     providerCircuitBreaker.recordFailure('discord', true);
     expect(ProviderRegistry.getProviderState('discord')).toBe(ProviderState.DEGRADED);
 
-    // Trigger self-healing background check
-    const healResults = await ProviderRegistry.checkDegradedProvidersSelfHealing();
-    expect(healResults.length).toBeGreaterThan(0);
-    expect(healResults.some((r) => r.providerId === 'discord' && r.recovered)).toBe(true);
+    const noProbeResults = await ProviderRegistry.checkDegradedProvidersSelfHealing();
+    expect(noProbeResults.some((r) => r.providerId === 'discord' && r.recovered === false)).toBe(true);
+    expect(ProviderRegistry.getProviderState('discord')).toBe(ProviderState.DEGRADED);
 
-    // Assert discord returned to ACTIVE state
-    expect(ProviderRegistry.getProviderState('discord')).toBe(ProviderState.ACTIVE);
+    const adapter = ProviderRegistry.get(Channel.CHAT, 'discord');
+    if (!adapter) throw new Error('Expected discord adapter');
+    adapter.probeHealth = async () => ({ healthy: true, latencyMs: 5, message: 'OK' });
+    try {
+      const healResults = await ProviderRegistry.checkDegradedProvidersSelfHealing();
+      expect(healResults.some((r) => r.providerId === 'discord' && r.recovered === true)).toBe(true);
+      expect(ProviderRegistry.getProviderState('discord')).toBe(ProviderState.ACTIVE);
+    } finally {
+      delete adapter.probeHealth;
+    }
   });
 
   test('selectOptimalProvider dynamically routes around DEGRADED providers to healthy failovers', async () => {

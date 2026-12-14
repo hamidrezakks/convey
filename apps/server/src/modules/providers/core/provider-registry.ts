@@ -378,7 +378,7 @@ class ProviderRegistryStore {
     providerId: string,
     config?: Record<string, unknown>,
     channel?: Channel,
-  ): Promise<{ healthy: boolean; latencyMs: number; message?: string }> {
+  ): Promise<{ healthy: boolean; latencyMs: number; message?: string; unsupported?: boolean }> {
     const start = performance.now();
     const manifest = this.manifestRegistry.get(providerId);
     const resolvedChannel = channel || manifest?.channel || Channel.EMAIL;
@@ -397,13 +397,12 @@ class ProviderRegistryStore {
       }
     }
 
-    const resolvedConfig = config || this.lastKnownGoodConfigs.get(providerId);
-    const workable = this.isWorkable(providerId, resolvedConfig, resolvedChannel);
     const latencyMs = Math.round(performance.now() - start);
     return {
-      healthy: workable,
+      healthy: false,
       latencyMs,
-      message: workable ? 'Provider configuration validated' : 'Provider configuration unworkable',
+      unsupported: true,
+      message: 'Provider adapter does not implement active health probing',
     };
   }
 
@@ -417,7 +416,7 @@ class ProviderRegistryStore {
 
     for (const providerId of degradedList) {
       const probeRes = await this.probeProviderHealth(providerId);
-      if (probeRes.healthy) {
+      if (probeRes.healthy && !probeRes.unsupported) {
         this.degradedProviders.delete(providerId);
         this.activeProviders.add(providerId);
         this.recordStateTransition(providerId, ProviderState.ACTIVE, 'Self-healed from DEGRADED');
