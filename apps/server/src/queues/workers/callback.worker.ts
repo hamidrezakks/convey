@@ -72,5 +72,6 @@ export const callbackWorker = new Worker(
   {
     connection: redisConnectionOptions,
     prefix: formatBullMQPrefix(),
+    autorun: false,
   },
 );

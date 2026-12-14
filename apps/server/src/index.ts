@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { Counter, Histogram, Registry } from 'prom-client';
 import { bootstrapService } from './bootstrap';
@@ -110,177 +110,188 @@ const corsOriginResolver = createCorsOriginResolver(env.CORS_ALLOWED_ORIGINS, en
 const defaultBodyLimit = createBodyLimitMiddleware(env.MAX_BODY_BYTES);
 const bulkBodyLimit = createBodyLimitMiddleware(env.MAX_BULK_BODY_BYTES);
 
-const app = new Hono<AppEnv>({ strict: false })
-  .use(
-    '*',
-    cors({
-      origin: corsOriginResolver,
-      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-      allowHeaders: [
-        'Content-Type',
-        'Authorization',
-        'x-api-key',
-        'traceparent',
-        'x-convey-sandbox',
-        'x-convey-environment',
-      ],
+function handleServerError(err: Error, c: Context<AppEnv>) {
+  logger.error('HTTP', `Unhandled request error on ${c.req.method} ${c.req.path}: ${err.message}`, err);
+  return c.json(
+    {
+      error: {
+        code: 'SERVER_ERROR',
+        message: sanitizeServerErrorMessage(err.message, env.NODE_ENV),
+      },
+    },
+    500,
+  );
+}
+
+function handleNotFound(c: Context<AppEnv>) {
+  return c.json(
+    {
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Route not found',
+      },
+    },
+    404,
+  );
+}
+
+const healthHandler = withOpenApi(ObservabilityDocs.health, async () => {
+  let dbStatus = 'disconnected';
+  let redisStatus = 'disconnected';
+
+  try {
+    await queryClient.unsafe('SELECT 1');
+    dbStatus = 'connected';
+  } catch {
+    dbStatus = 'error';
+  }
+
+  try {
+    await redisClient.ping();
+    redisStatus = 'connected';
+  } catch {
+    redisStatus = 'error';
+  }
+
+  const currentReadiness = appReadiness.getStatus();
+  const isHealthy = dbStatus === 'connected' && redisStatus === 'connected';
+  const statusCode = isHealthy && (env.NODE_ENV === 'test' || currentReadiness.ready) ? 200 : 503;
+
+  return new Response(
+    JSON.stringify({
+      status: isHealthy ? 'ok' : 'degraded',
+      ready: currentReadiness.ready,
+      uptime: process.uptime(),
+      db: dbStatus,
+      redis: redisStatus,
+      partitions: currentReadiness.partitions,
+      circuitBreakers: providerCircuitBreaker.getCounts(),
+      configuredProvidersCount: currentReadiness.configuredProvidersCount,
+      configuredProvidersByChannel: currentReadiness.configuredProvidersByChannel,
+      timestamp: new Date().toISOString(),
     }),
-  )
-  .use('/v1/messages/bulk', bulkBodyLimit)
-  .use('*', async (c, next) => (c.req.path === '/v1/messages/bulk' ? next() : defaultBodyLimit(c, next)))
-  .use(
-    '/v1/webhooks/*',
-    createIngressRateLimiter({
-      bucket: 'webhooks',
-      limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
-      getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
+    { status: statusCode, headers: { 'Content-Type': 'application/json' } },
+  );
+});
+
+const readinessHandler = withOpenApi(ObservabilityDocs.readiness, () => {
+  const status = appReadiness.getStatus();
+  const statusCode = status.ready ? 200 : 503;
+
+  return new Response(
+    JSON.stringify({
+      ready: status.ready,
+      uptime: process.uptime(),
+      checks: {
+        db: status.db,
+        redis: status.redis,
+        partitions: status.partitions,
+      },
+      circuitBreakers: {
+        counts: providerCircuitBreaker.getCounts(),
+        statuses: providerCircuitBreaker.getAllStatus(),
+      },
+      providers: {
+        configuredCount: status.configuredProvidersCount,
+        byChannel: status.configuredProvidersByChannel,
+      },
+      workers: status.activeWorkers,
+      bootstrappedAt: status.bootstrappedAt,
+      timestamp: new Date().toISOString(),
     }),
-  )
-  .use(
-    '/v1/t/*',
-    createIngressRateLimiter({
-      bucket: 'tracking',
-      limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
-      getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
+    { status: statusCode, headers: { 'Content-Type': 'application/json' } },
+  );
+});
+
+const livenessHandler = withOpenApi(ObservabilityDocs.liveness, () => {
+  return new Response(
+    JSON.stringify({
+      status: 'alive',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
     }),
-  )
-  .use('*', httpMetrics.middleware)
-  .use('*', async (c, next) => {
-    const traceCtx = TraceContext.extractOrCreate(c.req.header());
-    c.set('traceCtx', traceCtx);
-    c.set('traceHeader', TraceContext.formatHeader(traceCtx));
-    await next();
-  })
-  .onError((err, c) => {
-    logger.error('HTTP', `Unhandled request error on ${c.req.method} ${c.req.path}: ${err.message}`, err);
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+});
+
+const metricsHandler = withOpenApi(ObservabilityDocs.metrics, async (c: Context<AppEnv>) => {
+  if (!verifyMetricsAuth(c.req.header('authorization'), env.METRICS_AUTH_TOKEN)) {
     return c.json(
       {
         error: {
-          code: 'SERVER_ERROR',
-          message: sanitizeServerErrorMessage(err.message, env.NODE_ENV),
+          code: 'UNAUTHORIZED',
+          message: 'Unauthorized',
         },
       },
-      500,
+      401,
     );
-  })
-  .notFound((c) => {
-    return c.json(
-      {
-        error: {
-          code: 'NOT_FOUND',
-          message: 'Route not found',
-        },
-      },
-      404,
-    );
-  })
-  .get(
-    '/health',
-    withOpenApi(ObservabilityDocs.health, async () => {
-      let dbStatus = 'disconnected';
-      let redisStatus = 'disconnected';
+  }
+  await refreshOperationalMetrics();
+  const metrics = await metricsRegistry.metrics();
+  return new Response(metrics, {
+    status: 200,
+    headers: { 'Content-Type': metricsRegistry.contentType },
+  });
+});
 
-      try {
-        await queryClient.unsafe('SELECT 1');
-        dbStatus = 'connected';
-      } catch {
-        dbStatus = 'error';
-      }
+function mountObservabilityRoutes(targetApp: Hono<AppEnv>) {
+  return targetApp
+    .onError(handleServerError)
+    .notFound(handleNotFound)
+    .get('/health', healthHandler)
+    .get('/health/readiness', readinessHandler)
+    .get('/health/liveness', livenessHandler)
+    .get('/metrics', metricsHandler);
+}
 
-      try {
-        await redisClient.ping();
-        redisStatus = 'connected';
-      } catch {
-        redisStatus = 'error';
-      }
+/** Creates the minimal HTTP app exposed when `CONVEY_ROLE=worker` (health/readiness/liveness/metrics only). */
+export function createWorkerProbeApp(): Hono<AppEnv> {
+  return mountObservabilityRoutes(new Hono<AppEnv>({ strict: false }));
+}
 
-      const currentReadiness = appReadiness.getStatus();
-      const isHealthy = dbStatus === 'connected' && redisStatus === 'connected';
-      const statusCode = isHealthy && (env.NODE_ENV === 'test' || currentReadiness.ready) ? 200 : 503;
-
-      return new Response(
-        JSON.stringify({
-          status: isHealthy ? 'ok' : 'degraded',
-          ready: currentReadiness.ready,
-          uptime: process.uptime(),
-          db: dbStatus,
-          redis: redisStatus,
-          partitions: currentReadiness.partitions,
-          circuitBreakers: providerCircuitBreaker.getCounts(),
-          configuredProvidersCount: currentReadiness.configuredProvidersCount,
-          configuredProvidersByChannel: currentReadiness.configuredProvidersByChannel,
-          timestamp: new Date().toISOString(),
-        }),
-        { status: statusCode, headers: { 'Content-Type': 'application/json' } },
-      );
+const app = mountObservabilityRoutes(
+  new Hono<AppEnv>({ strict: false })
+    .use(
+      '*',
+      cors({
+        origin: corsOriginResolver,
+        allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+        allowHeaders: [
+          'Content-Type',
+          'Authorization',
+          'x-api-key',
+          'traceparent',
+          'x-convey-sandbox',
+          'x-convey-environment',
+        ],
+      }),
+    )
+    .use('/v1/messages/bulk', bulkBodyLimit)
+    .use('*', async (c, next) => (c.req.path === '/v1/messages/bulk' ? next() : defaultBodyLimit(c, next)))
+    .use(
+      '/v1/webhooks/*',
+      createIngressRateLimiter({
+        bucket: 'webhooks',
+        limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
+        getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
+      }),
+    )
+    .use(
+      '/v1/t/*',
+      createIngressRateLimiter({
+        bucket: 'tracking',
+        limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
+        getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
+      }),
+    )
+    .use('*', httpMetrics.middleware)
+    .use('*', async (c, next) => {
+      const traceCtx = TraceContext.extractOrCreate(c.req.header());
+      c.set('traceCtx', traceCtx);
+      c.set('traceHeader', TraceContext.formatHeader(traceCtx));
+      await next();
     }),
-  )
-  .get(
-    '/health/readiness',
-    withOpenApi(ObservabilityDocs.readiness, () => {
-      const status = appReadiness.getStatus();
-      const statusCode = status.ready ? 200 : 503;
-
-      return new Response(
-        JSON.stringify({
-          ready: status.ready,
-          uptime: process.uptime(),
-          checks: {
-            db: status.db,
-            redis: status.redis,
-            partitions: status.partitions,
-          },
-          circuitBreakers: {
-            counts: providerCircuitBreaker.getCounts(),
-            statuses: providerCircuitBreaker.getAllStatus(),
-          },
-          providers: {
-            configuredCount: status.configuredProvidersCount,
-            byChannel: status.configuredProvidersByChannel,
-          },
-          workers: status.activeWorkers,
-          bootstrappedAt: status.bootstrappedAt,
-          timestamp: new Date().toISOString(),
-        }),
-        { status: statusCode, headers: { 'Content-Type': 'application/json' } },
-      );
-    }),
-  )
-  .get(
-    '/health/liveness',
-    withOpenApi(ObservabilityDocs.liveness, () => {
-      return new Response(
-        JSON.stringify({
-          status: 'alive',
-          uptime: process.uptime(),
-          timestamp: new Date().toISOString(),
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }),
-  )
-  .get(
-    '/metrics',
-    withOpenApi(ObservabilityDocs.metrics, async (c) => {
-      if (!verifyMetricsAuth(c.req.header('authorization'), env.METRICS_AUTH_TOKEN)) {
-        return c.json(
-          {
-            error: {
-              code: 'UNAUTHORIZED',
-              message: 'Unauthorized',
-            },
-          },
-          401,
-        );
-      }
-      await refreshOperationalMetrics();
-      const metrics = await metricsRegistry.metrics();
-      return new Response(metrics, {
-        status: 200,
-        headers: { 'Content-Type': metricsRegistry.contentType },
-      });
-    }),
-  )
+)
   .get('/v1/auth/session', async (c) => {
     const auth = await verifyApiAuth(c.req.header());
     return (
@@ -323,18 +334,21 @@ app.get('/swagger/json', (c) => {
 });
 
 if (env.NODE_ENV !== 'test' && import.meta.main) {
+  const activeApp = env.CONVEY_ROLE === 'worker' ? createWorkerProbeApp() : app;
   shutdownOrchestrator.registerSignalListeners();
-  bootstrapService()
+  bootstrapService(env.CONVEY_ROLE)
     .then(() => {
       Bun.serve({
-        fetch: app.fetch,
+        fetch: activeApp.fetch,
         port: env.PORT,
         hostname: '0.0.0.0',
         reusePort: true,
         idleTimeout: 0,
       });
-      logger.info('Server', `🚀 Convey Service is running at http://localhost:${env.PORT}`);
-      logger.info('Server', `📚 OpenAPI Documentation available at http://localhost:${env.PORT}/swagger`);
+      logger.info('Server', `🚀 Convey Service (${env.CONVEY_ROLE}) is running at http://localhost:${env.PORT}`);
+      if (env.CONVEY_ROLE !== 'worker') {
+        logger.info('Server', `📚 OpenAPI Documentation available at http://localhost:${env.PORT}/swagger`);
+      }
     })
     .catch((err) => {
       logger.error('Bootstrap', 'Fatal error during Convey Service bootstrap', { error: err.message });

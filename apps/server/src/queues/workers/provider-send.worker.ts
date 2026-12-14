@@ -674,5 +674,6 @@ export const providerSendWorker = new Worker(
   {
     connection: redisConnectionOptions,
     prefix: formatBullMQPrefix(),
+    autorun: false,
   },
 );

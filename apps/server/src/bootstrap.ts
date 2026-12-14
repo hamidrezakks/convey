@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { type Env, env } from './config/env';
 import { db, queryClient } from './db';
 import { ensureMonthlyPartitions, startPartitionMaintenanceLoop } from './db/partitions';
 import { providers } from './db/schema';
@@ -6,6 +7,7 @@ import { validateProviderPrice } from './modules/policies/provider-pricing';
 import { ProviderRegistry, startProviderSelfHealingLoop } from './modules/providers/core/provider-registry';
 import { startMetricsFlusher } from './modules/reports/reporting.service';
 import { redisClient } from './queues/connection';
+import { startCoreWorkers } from './queues/core-workers';
 import { listenProviderConfigUpdates, setupConfiguredProviderWorkers } from './queues/provider-queues';
 import { startOutboxPruneLoop, startOutboxRelayLoop } from './queues/workers/outbox-relay.worker';
 import { startScheduledPromoterLoop } from './queues/workers/scheduled-promoter.worker';
@@ -17,9 +19,9 @@ import { shutdownOrchestrator } from './utils/shutdown';
 let isBootstrapped = false;
 let shutdownRegistered = false;
 
-export async function bootstrapService(): Promise<void> {
+export async function bootstrapService(role: Env['CONVEY_ROLE'] = env.CONVEY_ROLE): Promise<void> {
   if (isBootstrapped) return;
-  logger.info('Bootstrap', 'Initializing Convey Communication Service...');
+  logger.info('Bootstrap', `Initializing Convey Communication Service (role=${role})...`);
 
   // 1. Database Connection & Table Partitions
   try {
@@ -27,9 +29,11 @@ export async function bootstrapService(): Promise<void> {
     appReadiness.setDbStatus(ComponentStatus.CONNECTED);
     logger.info('Bootstrap', 'Database connection established');
 
-    await ensureMonthlyPartitions();
-    appReadiness.setPartitionsStatus(PartitionStatus.READY);
-    logger.info('Bootstrap', 'Postgres monthly partition boundaries verified');
+    if (role !== 'api') {
+      await ensureMonthlyPartitions();
+      appReadiness.setPartitionsStatus(PartitionStatus.READY);
+      logger.info('Bootstrap', 'Postgres monthly partition boundaries verified');
+    }
   } catch (err: unknown) {
     appReadiness.setDbStatus(ComponentStatus.ERROR);
     logger.error('Bootstrap', 'Database connection / partition check failed', { error: (err as Error).message });
@@ -86,28 +90,31 @@ export async function bootstrapService(): Promise<void> {
     configuredByChannel: byChannel,
   });
 
-  setupConfiguredProviderWorkers(configMap);
-  listenProviderConfigUpdates();
+  if (role !== 'api') {
+    setupConfiguredProviderWorkers(configMap);
+    listenProviderConfigUpdates();
 
-  // 4. Background Loops
-  if (process.env.NODE_ENV !== 'test') {
-    startOutboxRelayLoop();
-    startOutboxPruneLoop();
-    appReadiness.setActiveWorker('outboxRelay', WorkerState.RUNNING);
+    // 4. Background Loops & Workers
+    if (process.env.NODE_ENV !== 'test') {
+      startCoreWorkers();
+      startOutboxRelayLoop();
+      startOutboxPruneLoop();
+      appReadiness.setActiveWorker('outboxRelay', WorkerState.RUNNING);
 
-    startScheduledPromoterLoop();
-    appReadiness.setActiveWorker('scheduledPromoter', WorkerState.RUNNING);
+      startScheduledPromoterLoop();
+      appReadiness.setActiveWorker('scheduledPromoter', WorkerState.RUNNING);
 
-    startMetricsFlusher();
-    startPartitionMaintenanceLoop();
+      startMetricsFlusher();
+      startPartitionMaintenanceLoop();
 
-    startProviderSelfHealingLoop();
-    appReadiness.setActiveWorker('providerSelfHealing', WorkerState.RUNNING);
+      startProviderSelfHealingLoop();
+      appReadiness.setActiveWorker('providerSelfHealing', WorkerState.RUNNING);
 
-    logger.info(
-      'Bootstrap',
-      'Started outbox relay, outbox pruner, scheduled promoter, metrics flusher, partition maintenance, and provider self-healing loops',
-    );
+      logger.info(
+        'Bootstrap',
+        'Started core workers, outbox relay, outbox pruner, scheduled promoter, metrics flusher, partition maintenance, and provider self-healing loops',
+      );
+    }
   }
 
   // 5. Graceful Shutdown Signal Registration

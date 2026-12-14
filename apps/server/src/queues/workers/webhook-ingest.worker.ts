@@ -513,5 +513,6 @@ export const webhookIngestWorker = new Worker(
   {
     connection: redisConnectionOptions,
     prefix: formatBullMQPrefix(),
+    autorun: false,
   },
 );

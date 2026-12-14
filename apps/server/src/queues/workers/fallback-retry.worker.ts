@@ -210,5 +210,6 @@ export const fallbackRetryWorker = new Worker(
   {
     connection: redisConnectionOptions,
     prefix: formatBullMQPrefix(),
+    autorun: false,
   },
 );

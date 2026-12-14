@@ -326,7 +326,7 @@ export function createMessageDispatchWorker(queue = dispatchQueue, concurrency =
     async (job: Job<{ publicId: string }>) => {
       await processDispatchJob(job.data.publicId);
     },
-    { connection: redisConnectionOptions, concurrency, prefix: formatBullMQPrefix() },
+    { connection: redisConnectionOptions, concurrency, prefix: formatBullMQPrefix(), autorun: false },
   );
 }
 

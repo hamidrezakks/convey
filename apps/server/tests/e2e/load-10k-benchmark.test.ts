@@ -5,10 +5,9 @@ import { db } from '../../src/db';
 import { outbox } from '../../src/db/schema';
 import { app } from '../../src/index';
 import { MessagePriority, OutboxState } from '../../src/modules/messaging/messaging.types';
+import { closeCoreWorkers, startCoreWorkers } from '../../src/queues/core-workers';
 import { closeAllProviderQueues } from '../../src/queues/provider-queues';
-import { messageDispatchWorker } from '../../src/queues/workers/message-dispatch.worker';
 import { processOutboxBatch } from '../../src/queues/workers/outbox-relay.worker';
-import { providerSendWorker } from '../../src/queues/workers/provider-send.worker';
 import { setupFreshIsolatedDatabase } from '../helpers/fresh-db-runner';
 import { generateRealisticSendMessageRequest } from '../helpers/realistic-data-generator';
 import { disableProviderMock, enableProviderMock, getMockStats } from '../mocks/provider-mock';
@@ -25,12 +24,12 @@ describe('Convey 10,000 Message E2E Load, Fallback Routing & Benchmark Verificat
 
     // 2. Enable 3rd-Party Mock with simulated ~10% failure rate to trigger fallback routes
     enableProviderMock(0.1);
+    startCoreWorkers();
   }, 30000);
 
   afterAll(async () => {
     disableProviderMock();
-    await messageDispatchWorker.close();
-    await providerSendWorker.close();
+    await closeCoreWorkers();
     await closeAllProviderQueues();
   });
 

@@ -8,34 +8,39 @@ export async function ensureMonthlyPartitions(monthsAhead = 6, monthsBehind = 3)
   const tables = ['messages', 'message_attempts', 'message_events', 'budget_ledger'];
   const now = new Date();
 
-  for (let i = -monthsBehind; i <= monthsAhead; i++) {
-    const year = now.getFullYear();
-    const month = now.getMonth() + i;
+  await queryClient.begin(async (tx) => {
+    const [lock] = await tx`SELECT pg_try_advisory_xact_lock(24003) AS acquired`;
+    if (!lock?.acquired) return;
 
-    const startDate = new Date(Date.UTC(year, month, 1));
-    const endDate = new Date(Date.UTC(year, month + 1, 1));
+    for (let i = -monthsBehind; i <= monthsAhead; i++) {
+      const year = now.getFullYear();
+      const month = now.getMonth() + i;
 
-    const startStr = startDate.toISOString().slice(0, 10);
-    const endStr = endDate.toISOString().slice(0, 10);
+      const startDate = new Date(Date.UTC(year, month, 1));
+      const endDate = new Date(Date.UTC(year, month + 1, 1));
 
-    const partitionSuffix = `${startDate.getUTCFullYear()}_${String(startDate.getUTCMonth() + 1).padStart(2, '0')}`;
+      const startStr = startDate.toISOString().slice(0, 10);
+      const endStr = endDate.toISOString().slice(0, 10);
 
-    for (const table of tables) {
-      const partitionName = `${table}_${partitionSuffix}`;
-      const query = `
-        CREATE TABLE IF NOT EXISTS ${partitionName}
-        PARTITION OF ${table}
-        FOR VALUES FROM ('${startStr}') TO ('${endStr}');
-      `;
+      const partitionSuffix = `${startDate.getUTCFullYear()}_${String(startDate.getUTCMonth() + 1).padStart(2, '0')}`;
 
-      try {
-        await queryClient.unsafe(query);
-      } catch (err) {
-        console.error(`Error creating partition ${partitionName}:`, err);
-        throw err;
+      for (const table of tables) {
+        const partitionName = `${table}_${partitionSuffix}`;
+        const query = `
+          CREATE TABLE IF NOT EXISTS ${partitionName}
+          PARTITION OF ${table}
+          FOR VALUES FROM ('${startStr}') TO ('${endStr}');
+        `;
+
+        try {
+          await tx.unsafe(query);
+        } catch (err) {
+          console.error(`Error creating partition ${partitionName}:`, err);
+          throw err;
+        }
       }
     }
-  }
+  });
 }
 
 let partitionLoopTimer: NodeJS.Timeout | null = null;

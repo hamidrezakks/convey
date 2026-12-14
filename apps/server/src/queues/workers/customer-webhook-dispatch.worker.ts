@@ -108,7 +108,7 @@ export function createCustomerWebhookWorker() {
     async (job) => {
       await processCustomerWebhookJob(job.data);
     },
-    { connection: redisConnectionOptions, concurrency: 10, prefix: formatBullMQPrefix() },
+    { connection: redisConnectionOptions, concurrency: 10, prefix: formatBullMQPrefix(), autorun: false },
   );
 }
 

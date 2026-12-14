@@ -335,17 +335,22 @@ export function stopOutboxRelayLoop() {
  */
 export async function pruneProcessedOutboxRecords(retentionHours = 24, batchSize = 5000): Promise<number> {
   const cutoff = new Date(Date.now() - retentionHours * 3600 * 1000).toISOString();
-  const result = await db.execute<{ id: string }>(sql`
-    WITH to_delete AS (
-      SELECT id FROM outbox
-      WHERE state = 'processed' AND processed_at < ${cutoff}
-      LIMIT ${batchSize}
-    )
-    DELETE FROM outbox
-    WHERE id IN (SELECT id FROM to_delete)
-    RETURNING id;
-  `);
-  return result.length;
+  return db.transaction(async (tx) => {
+    const lockRows = await tx.execute<{ acquired: boolean }>(sql`SELECT pg_try_advisory_xact_lock(24004) AS acquired`);
+    if (!lockRows[0]?.acquired) return 0;
+
+    const result = await tx.execute<{ id: string }>(sql`
+      WITH to_delete AS (
+        SELECT id FROM outbox
+        WHERE state = 'processed' AND processed_at < ${cutoff}
+        LIMIT ${batchSize}
+      )
+      DELETE FROM outbox
+      WHERE id IN (SELECT id FROM to_delete)
+      RETURNING id;
+    `);
+    return result.length;
+  });
 }
 
 const outboxPruneLoop = createTaskLoop(
