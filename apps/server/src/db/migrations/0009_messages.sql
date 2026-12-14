@@ -29,4 +29,4 @@ CREATE INDEX IF NOT EXISTS idx_messages_public_id_created ON messages (public_id
 CREATE INDEX IF NOT EXISTS idx_messages_team_created ON messages (team, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_state_created ON messages (state, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_sandbox ON messages (team, is_sandbox, created_at);
-CREATE INDEX IF NOT EXISTS idx_messages_state_scheduled ON messages (state, scheduled_at) WHERE state = 'accepted';
+CREATE INDEX IF NOT EXISTS idx_messages_state_scheduled ON messages (state, scheduled_at) WHERE state = 'scheduled';

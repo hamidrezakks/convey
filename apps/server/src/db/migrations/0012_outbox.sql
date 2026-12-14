@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS outbox (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_outbox_pending_relay ON outbox (state, available_at) WHERE state = 'pending';
+CREATE INDEX IF NOT EXISTS idx_outbox_pending_relay ON outbox (shard_id, available_at) WHERE state = 'pending';
 CREATE INDEX IF NOT EXISTS idx_outbox_processed_cutoff ON outbox (state, processed_at);
-
-CREATE INDEX IF NOT EXISTS idx_outbox_processing_lease ON outbox (locked_at) WHERE state = 'processing';
+CREATE INDEX IF NOT EXISTS idx_outbox_processing_lease ON outbox (shard_id, locked_at) WHERE state = 'processing';

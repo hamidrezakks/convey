@@ -32,10 +32,10 @@ services:
   # 2. DragonflyDB (Multi-Threaded In-Memory Engine, BullMQ & 1-RTT Locks)
   # ----------------------------------------------------------------------------
   redis:
-    image: docker.dragonflydb.io/dragonflydb/dragonfly:latest
+    image: ${DRAGONFLY_IMAGE:-docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.1}
     container_name: convey-dragonfly
     restart: unless-stopped
-    command: ["dragonfly", "--cache_mode=true", "--keys_output_limit=10000"]
+    command: ["dragonfly", "--maxmemory=${DRAGONFLY_MAXMEMORY:-1gb}", "--proactor_threads=${DRAGONFLY_PROACTOR_THREADS:-4}", "--keys_output_limit=10000", "--default_lua_flags=allow-undeclared-keys"]
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:

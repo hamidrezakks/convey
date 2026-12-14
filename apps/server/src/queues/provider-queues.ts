@@ -10,7 +10,7 @@ import { generateMessageId } from '../utils/id';
 import { logger } from '../utils/logger';
 import { formatBullMQPrefix, formatPubSubChannel, formatRedisKey } from '../utils/redis-keys';
 import { type BunNativeRedis, redisClient, redisConnectionOptions } from './connection';
-import { callbackQueue } from './queue-definitions';
+import { callbackQueue, DEFAULT_QUEUE_JOB_OPTIONS } from './queue-definitions';
 import { processProviderSendJob } from './workers/provider-send.worker';
 
 const sendQueueMap = new Map<string, Queue>();
@@ -31,6 +31,7 @@ export function getProviderSendQueue(providerId: string): Queue {
     queue = new Queue(`provider-send-${providerId}`, {
       connection: redisConnectionOptions,
       prefix: formatBullMQPrefix(),
+      defaultJobOptions: DEFAULT_QUEUE_JOB_OPTIONS,
     });
     sendQueueMap.set(providerId, queue);
   }
@@ -76,6 +77,7 @@ export function getProviderWebhookQueue(providerId: string): Queue {
     queue = new Queue(`provider-webhook-${providerId}`, {
       connection: redisConnectionOptions,
       prefix: formatBullMQPrefix(),
+      defaultJobOptions: DEFAULT_QUEUE_JOB_OPTIONS,
     });
     webhookQueueMap.set(providerId, queue);
   }

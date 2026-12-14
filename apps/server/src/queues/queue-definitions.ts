@@ -3,9 +3,15 @@ import { QueueName } from '../modules/messaging/messaging.types';
 import { formatBullMQPrefix } from '../utils/redis-keys';
 import { redisConnectionOptions } from './connection';
 
+export const DEFAULT_QUEUE_JOB_OPTIONS = {
+  removeOnComplete: { age: 3600, count: 10_000 },
+  removeOnFail: { age: 604_800, count: 50_000 },
+} as const;
+
 const defaultQueueOptions = {
   connection: redisConnectionOptions,
   prefix: formatBullMQPrefix(),
+  defaultJobOptions: DEFAULT_QUEUE_JOB_OPTIONS,
 };
 
 export const dispatchQueue = new Queue(QueueName.MESSAGE_DISPATCH, defaultQueueOptions);

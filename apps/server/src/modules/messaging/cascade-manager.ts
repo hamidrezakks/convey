@@ -3,7 +3,7 @@ import { db } from '../../db';
 import { messageAttempts, messageEvents, messages } from '../../db/schema';
 
 import { redisClient } from '../../queues/connection';
-import { fallbackRetryQueue } from '../../queues/queue-definitions';
+import { DEFAULT_QUEUE_JOB_OPTIONS, fallbackRetryQueue } from '../../queues/queue-definitions';
 import { generateMessageId } from '../../utils/id';
 import { logger } from '../../utils/logger';
 import { formatRedisKey } from '../../utils/redis-keys';
@@ -98,8 +98,8 @@ export const CascadeManager = {
     await fallbackRetryQueue.add(JobName.PROCESS_CASCADE_STEP, jobData, {
       delay: delayMs,
       jobId: `cascade_${publicId}${budgetExecutionId ? `_${budgetExecutionId}` : ''}_step_${nextStepIndex}`,
-      removeOnComplete: true,
-      removeOnFail: false,
+      removeOnComplete: DEFAULT_QUEUE_JOB_OPTIONS.removeOnComplete,
+      removeOnFail: DEFAULT_QUEUE_JOB_OPTIONS.removeOnFail,
     });
 
     try {

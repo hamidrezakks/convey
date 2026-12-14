@@ -9,6 +9,7 @@ import { type BunNativeRedis, redisClient } from '../connection';
 import {
   callbackQueue,
   customerWebhookDispatchQueue,
+  DEFAULT_QUEUE_JOB_OPTIONS,
   dispatchBulkQueue,
   dispatchHighQueue,
   dispatchNormalQueue,
@@ -82,8 +83,8 @@ async function dispatchWebhookRecords(records: OutboxRecord[]): Promise<void> {
       jobId: `outbox_${record.id}`,
       attempts: 10,
       backoff: { type: 'exponential' as const, delay: 1000 },
-      removeOnComplete: { age: 86400 },
-      removeOnFail: false,
+      removeOnComplete: DEFAULT_QUEUE_JOB_OPTIONS.removeOnComplete,
+      removeOnFail: DEFAULT_QUEUE_JOB_OPTIONS.removeOnFail,
     };
     if (record.type === 'webhook.ingest') {
       ingestJobs.push({ name: JobName.PROCESS_WEBHOOK, data: record.payload, opts });
