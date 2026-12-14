@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import { env } from '../../config/env';
 import type { AppEnv } from '../../http/env';
+import { sanitizeServerErrorMessage } from '../../http/security';
 import { formatZodValidationDetails, parseJsonBody } from '../../http/validation';
 import { MessagingDocs, withOpenApi } from '../../openapi';
 import { requireAuth } from '../auth/auth.middleware';
@@ -103,7 +105,7 @@ export const messagingController = new Hono<AppEnv>({ strict: false })
         }
         return jsonErrorResponse(
           ErrorCode.SERVER_ERROR,
-          (err as Error).message || 'Internal dispatch failure',
+          sanitizeServerErrorMessage((err as Error)?.message || 'Internal dispatch failure', env.NODE_ENV),
           500,
           undefined,
           traceHeader,

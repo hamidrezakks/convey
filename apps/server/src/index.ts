@@ -5,6 +5,13 @@ import { bootstrapService } from './bootstrap';
 import { env } from './config/env';
 import { queryClient } from './db';
 import type { AppEnv } from './http/env';
+import {
+  createBodyLimitMiddleware,
+  createCorsOriginResolver,
+  createIngressRateLimiter,
+  sanitizeServerErrorMessage,
+  verifyMetricsAuth,
+} from './http/security';
 import { adminController } from './modules/admin/admin.controller';
 import { verifyApiAuth } from './modules/auth/auth.middleware';
 import { batchesController } from './modules/messaging/batches.controller';
@@ -99,11 +106,15 @@ export const whatsappSessionCostSavedUsdTotal = new Counter({
 
 let cachedOpenApiJson: string | undefined;
 
+const corsOriginResolver = createCorsOriginResolver(env.CORS_ALLOWED_ORIGINS, env.NODE_ENV);
+const defaultBodyLimit = createBodyLimitMiddleware(env.MAX_BODY_BYTES);
+const bulkBodyLimit = createBodyLimitMiddleware(env.MAX_BULK_BODY_BYTES);
+
 const app = new Hono<AppEnv>({ strict: false })
   .use(
     '*',
     cors({
-      origin: '*',
+      origin: corsOriginResolver,
       allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
       allowHeaders: [
         'Content-Type',
@@ -113,6 +124,24 @@ const app = new Hono<AppEnv>({ strict: false })
         'x-convey-sandbox',
         'x-convey-environment',
       ],
+    }),
+  )
+  .use('/v1/messages/bulk', bulkBodyLimit)
+  .use('*', async (c, next) => (c.req.path === '/v1/messages/bulk' ? next() : defaultBodyLimit(c, next)))
+  .use(
+    '/v1/webhooks/*',
+    createIngressRateLimiter({
+      bucket: 'webhooks',
+      limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
+      getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
+    }),
+  )
+  .use(
+    '/v1/t/*',
+    createIngressRateLimiter({
+      bucket: 'tracking',
+      limitPerMinute: env.INGRESS_RATE_LIMIT_PER_MIN,
+      getLimit: () => env.INGRESS_RATE_LIMIT_PER_MIN,
     }),
   )
   .use('*', httpMetrics.middleware)
@@ -128,7 +157,7 @@ const app = new Hono<AppEnv>({ strict: false })
       {
         error: {
           code: 'SERVER_ERROR',
-          message: err.message || 'Internal server error',
+          message: sanitizeServerErrorMessage(err.message, env.NODE_ENV),
         },
       },
       500,
@@ -232,7 +261,18 @@ const app = new Hono<AppEnv>({ strict: false })
   )
   .get(
     '/metrics',
-    withOpenApi(ObservabilityDocs.metrics, async () => {
+    withOpenApi(ObservabilityDocs.metrics, async (c) => {
+      if (!verifyMetricsAuth(c.req.header('authorization'), env.METRICS_AUTH_TOKEN)) {
+        return c.json(
+          {
+            error: {
+              code: 'UNAUTHORIZED',
+              message: 'Unauthorized',
+            },
+          },
+          401,
+        );
+      }
       await refreshOperationalMetrics();
       const metrics = await metricsRegistry.metrics();
       return new Response(metrics, {
@@ -265,8 +305,16 @@ const app = new Hono<AppEnv>({ strict: false })
   .route('/v1/webhook-subscriptions', webhookSubscriptionsController)
   .route('/v1/batches', batchesController);
 
-app.get('/swagger', (c) => c.html(renderScalarHtml('/swagger/json')));
-app.get('/swagger/json', () => {
+app.get('/swagger', (c) => {
+  if (!env.ENABLE_SWAGGER) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Route not found' } }, 404);
+  }
+  return c.html(renderScalarHtml('/swagger/json'));
+});
+app.get('/swagger/json', (c) => {
+  if (!env.ENABLE_SWAGGER) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Route not found' } }, 404);
+  }
   cachedOpenApiJson ??= JSON.stringify(buildOpenApiDocument(app));
   return new Response(cachedOpenApiJson, {
     status: 200,

@@ -50,6 +50,11 @@ export function resolvePostgresConfig(rawEnv: Record<string, string | undefined>
   }
 }
 
+const booleanEnv = (defaultValue: boolean) =>
+  z
+    .preprocess((v) => (v === undefined ? defaultValue : v), z.enum(['true', 'false']).or(z.boolean()))
+    .transform((v) => v === true || v === 'true');
+
 export const envSchema = z.object({
   PAYLOAD_ENCRYPTION_KEY: z.string().optional(),
   PORT: z.coerce.number().default(3000),
@@ -61,9 +66,18 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error']).default('info'),
   BULLMQ_SCHEDULING_HORIZON_SECONDS: z.coerce.number().default(1800),
   DB_MAX_CONNECTIONS: z.coerce.number().default(20),
-  CONVEY_REQUIRE_AUTH: z
-    .preprocess((v) => (v === undefined ? true : v), z.enum(['true', 'false']).or(z.boolean()))
-    .transform((v) => v === true || v === 'true'),
+  CONVEY_REQUIRE_AUTH: booleanEnv(true),
+  CORS_ALLOWED_ORIGINS: z.string().default(''),
+  ENABLE_SWAGGER: booleanEnv(true),
+  METRICS_AUTH_TOKEN: z.string().optional(),
+  MAX_BODY_BYTES: z.coerce.number().int().positive().default(1_048_576),
+  MAX_BULK_BODY_BYTES: z.coerce.number().int().positive().default(5_242_880),
+  INGRESS_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).default(600),
+  CONVEY_ALLOW_PRIVATE_PROXY: booleanEnv(false),
+  CONVEY_ROLE: z.enum(['all', 'api', 'worker']).default('all'),
+  SHUTDOWN_READINESS_GRACE_MS: z.coerce.number().int().min(0).default(0),
+  SHUTDOWN_DRAIN_TIMEOUT_MS: z.coerce.number().int().min(100).default(10_000),
+  API_KEY_CACHE_TTL_MS: z.coerce.number().int().min(0).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -75,6 +89,8 @@ export function parseEnv(rawEnv: Record<string, string | undefined> = process.en
     ...rawEnv,
     POSTGRES_DB: postgresDb,
     DATABASE_URL: databaseUrl,
+    ENABLE_SWAGGER: rawEnv.ENABLE_SWAGGER ?? rawEnv.NODE_ENV !== 'production',
+    SHUTDOWN_READINESS_GRACE_MS: rawEnv.SHUTDOWN_READINESS_GRACE_MS ?? (rawEnv.NODE_ENV === 'production' ? 2000 : 0),
   };
 
   const result = envSchema.safeParse(envToParse);

@@ -4,7 +4,7 @@ const root = resolve(import.meta.dir, 'dist');
 export async function serveConsole(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const plugin = url.pathname.startsWith('/api/v1/plugins/');
-  const core = ['/v1/', '/health', '/metrics', '/swagger'].some((prefix) => url.pathname.startsWith(prefix));
+  const core = url.pathname.startsWith('/v1/') || url.pathname === '/health/liveness';
   if (plugin || core) {
     const base = plugin
       ? process.env.CONVEY_PLUGINS_INTERNAL_URL || 'http://localhost:3001'
