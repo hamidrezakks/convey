@@ -6,8 +6,10 @@ import { IdempotencyService } from '../src/modules/messaging/idempotency.service
 import { buildMessageAndOutboxRecords, validateChannelRecipients } from '../src/modules/messaging/messaging.service';
 import {
   Channel,
+  type ChannelRequest,
   MessagePriority,
   MessageState,
+  type Recipients,
   ReservationStatus,
   type SendMessageRequest,
   TenantTier,
@@ -23,7 +25,8 @@ import { consensusAuditGuard } from '../src/utils/consensus-auditor';
 import { hashString } from '../src/utils/crypto';
 import { geoReplicationManager } from '../src/utils/geo-replication';
 import { generateMessageId } from '../src/utils/id';
-import { PayloadEncryptionManager } from '../src/utils/payload-encryption';
+import { PayloadEncryptionManager, payloadEncryptionManager, recipientKeyId } from '../src/utils/payload-encryption';
+import { redactRecipients, stripChannelContent } from '../src/utils/pii-redaction';
 import { appReadiness } from '../src/utils/readiness';
 import { shardRouter } from '../src/utils/shard-router';
 
@@ -185,6 +188,10 @@ describe('Comprehensive System Edge-Case & Resiliency Suite', () => {
       const testMsgId = generateMessageId();
 
       // Insert a failed message into DB for deterministic DLQ testing
+      const recipients: Recipients = { email: 'dlq@example.com' };
+      const channels: ChannelRequest[] = [
+        { channel: Channel.EMAIL, content: { subject: 'DLQ Test', text: 'dlq test' } },
+      ];
       await db.insert(messages).values({
         id: testMsgId,
         publicId: testMsgId,
@@ -194,8 +201,14 @@ describe('Comprehensive System Edge-Case & Resiliency Suite', () => {
         country: 'US',
         priority: MessagePriority.NORMAL,
         state: MessageState.FAILED,
-        recipients: { email: 'dlq@example.com' },
-        channels: [{ channel: Channel.EMAIL, content: { subject: 'DLQ Test', text: 'dlq test' } }],
+        recipients: redactRecipients(recipients) as Recipients,
+        channels: stripChannelContent(channels) as unknown as ChannelRequest[],
+        metadata: {
+          _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+            { recipients, channels },
+            recipientKeyId('qa_dlq_team', 'usr_dlq'),
+          ),
+        },
         createdAt: new Date(),
         updatedAt: new Date(),
       });

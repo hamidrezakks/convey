@@ -7,6 +7,12 @@ import { DlpScanner } from '../../utils/dlp-scanner';
 import { heapMemoryGuard } from '../../utils/heap-guard';
 import { generateMessageId, parseMessageIdTimestamp } from '../../utils/id';
 import { payloadEncryptionManager, recipientKeyId } from '../../utils/payload-encryption';
+import {
+  redactRecipients,
+  stripCascadeContent,
+  stripChannelContent,
+  stripFallbackContent,
+} from '../../utils/pii-redaction';
 import { shardRouter } from '../../utils/shard-router';
 import { TraceContext } from '../../utils/trace-context';
 import { trafficGovernor } from '../../utils/traffic-governor';
@@ -16,12 +22,15 @@ import { RateCardRegistry, smartProviderRouter } from '../providers/core/smart-r
 import { IdempotencyService } from './idempotency.service';
 import {
   AttemptState,
+  type CascadeConfig,
   Channel,
+  type ChannelRequest,
   type DeliveryTraceResponse,
   DomainValidationError,
   MessageState,
   OutboxState,
   OutboxType,
+  type Recipients,
   ReservationStatus,
   type SendMessageRequest,
   SpanStatus,
@@ -124,6 +133,12 @@ export function buildMessageAndOutboxRecords(request: SendMessageRequest, now: D
     });
   }
 
+  const sanitizedMetadata = DlpScanner.sanitizeObject(request.metadata as Record<string, unknown> | undefined);
+  const rawCascade =
+    request.cascade ??
+    ((request.metadata as Record<string, unknown> | undefined)?.cascade as CascadeConfig | undefined);
+  const strippedCascade = stripCascadeContent(rawCascade);
+
   const messageRecord: typeof messages.$inferInsert = {
     id: internalId,
     publicId,
@@ -135,19 +150,20 @@ export function buildMessageAndOutboxRecords(request: SendMessageRequest, now: D
     state: initialMessageState,
     priority: effectivePriority,
     isSandbox,
-    recipients: request.recipients as Record<string, unknown>,
-    channels: effectiveChannels,
-    fallback: request.fallback as Record<string, unknown> | undefined,
+    recipients: redactRecipients(request.recipients) as Recipients,
+    channels: stripChannelContent(effectiveChannels) as unknown as ChannelRequest[],
+    fallback: stripFallbackContent(request.fallback),
     metadata: {
-      ...DlpScanner.sanitizeObject(request.metadata as Record<string, unknown> | undefined),
-      ...(request.cascade ? { cascade: request.cascade } : {}),
+      ...sanitizedMetadata,
+      ...(strippedCascade ? { cascade: strippedCascade } : {}),
       ...(quietCheck.inQuietHours ? { quietHoursDeferred: true, recipientTimezone: quietCheck.timezone } : {}),
       ...TraceContext.injectOutboxMetadata(traceCtx),
       _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
         {
           recipients: request.recipients,
           channels: effectiveChannels,
-          cascade: request.cascade,
+          cascade: rawCascade,
+          fallback: request.fallback,
         },
         recipientId,
       ),

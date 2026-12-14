@@ -3,8 +3,16 @@ import { db } from '../src/db';
 import { messages } from '../src/db/schema';
 import { app } from '../src/index';
 import { DlqService } from '../src/modules/messaging/dlq.service';
-import { Channel, MessagePriority, MessageState } from '../src/modules/messaging/messaging.types';
+import {
+  Channel,
+  type ChannelRequest,
+  MessagePriority,
+  MessageState,
+  type Recipients,
+} from '../src/modules/messaging/messaging.types';
 import { generateMessageId } from '../src/utils/id';
+import { payloadEncryptionManager, recipientKeyId } from '../src/utils/payload-encryption';
+import { redactRecipients, stripChannelContent } from '../src/utils/pii-redaction';
 
 describe('Dead Letter Queue (DLQ) & Replay Engine', () => {
   let failedMessageId: string;
@@ -15,6 +23,8 @@ describe('Dead Letter Queue (DLQ) & Replay Engine', () => {
     const now = new Date();
 
     // Insert directly as FAILED without an outbox row
+    const recipients: Recipients = { email: 'dlq_test@example.com' };
+    const channels: ChannelRequest[] = [{ channel: Channel.EMAIL, content: { subject: 'DLQ Test' } }];
     await db.insert(messages).values({
       id: failedMessageId,
       publicId: failedMessageId,
@@ -24,8 +34,14 @@ describe('Dead Letter Queue (DLQ) & Replay Engine', () => {
       country: 'US',
       priority: MessagePriority.NORMAL,
       state: MessageState.FAILED,
-      recipients: { email: 'dlq_test@example.com' },
-      channels: [{ channel: Channel.EMAIL, content: { subject: 'DLQ Test' } }],
+      recipients: redactRecipients(recipients) as Recipients,
+      channels: stripChannelContent(channels) as unknown as ChannelRequest[],
+      metadata: {
+        _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+          { recipients, channels },
+          recipientKeyId(testTeam, 'usr_dlq_123'),
+        ),
+      },
       createdAt: now,
       updatedAt: now,
       completedAt: now,

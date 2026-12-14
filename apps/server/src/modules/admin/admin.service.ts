@@ -36,11 +36,13 @@ import { invalidateProviderConfigCache } from '../../queues/workers/provider-sen
 import { hashString } from '../../utils/crypto';
 import { logger } from '../../utils/logger';
 import {
+  CryptographicShreddedError,
   decryptProviderCredentials,
   encryptProviderCredentials,
   isMaskedPlaceholder,
   maskProviderCredentials,
 } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope } from '../../utils/pii-redaction';
 import { appReadiness } from '../../utils/readiness';
 import { formatRecipientDisplay } from '../../utils/recipients';
 import { formatPubSubChannel } from '../../utils/redis-keys';
@@ -387,9 +389,46 @@ export class AdminService {
         .orderBy(messageAttempts.attemptNo);
 
       const spans = this.buildTraceSpans(row, attempts);
-      const firstChan =
+      let firstChan =
         Array.isArray(row.channels) && row.channels[0] ? (row.channels[0] as { channel?: string }).channel : 'email';
-      const recipientStr = formatRecipientDisplay(row.recipients, firstChan, row.userId);
+      let recipientStr = formatRecipientDisplay(row.recipients, firstChan, row.userId);
+      let subject = 'Notification Dispatch';
+      let body = 'Message Content';
+
+      try {
+        const envelope = await decryptMessageEnvelope(row);
+        firstChan = envelope.channels[0]?.channel || firstChan;
+        recipientStr = formatRecipientDisplay(envelope.recipients, firstChan, row.userId);
+        const firstChanContent = (
+          envelope.channels[0] && 'content' in envelope.channels[0] ? envelope.channels[0].content : undefined
+        ) as { subject?: string; html?: string; text?: string; body?: string; title?: string } | undefined;
+        subject = firstChanContent?.subject || firstChanContent?.title || subject;
+        body = firstChanContent?.html || firstChanContent?.text || firstChanContent?.body || body;
+      } catch (err) {
+        if (err instanceof CryptographicShreddedError) {
+          recipientStr = '[SHREDDED]';
+          subject = '[SHREDDED]';
+          body = '[SHREDDED]';
+        } else {
+          const firstChanObj =
+            Array.isArray(row.channels) && row.channels[0]
+              ? (row.channels[0] as {
+                  subject?: string;
+                  html?: string;
+                  body?: string;
+                  content?: { subject?: string; html?: string; text?: string; body?: string };
+                })
+              : null;
+          subject = firstChanObj?.content?.subject || firstChanObj?.subject || subject;
+          body =
+            firstChanObj?.content?.html ||
+            firstChanObj?.content?.text ||
+            firstChanObj?.content?.body ||
+            firstChanObj?.html ||
+            firstChanObj?.body ||
+            body;
+        }
+      }
 
       let costUsd = 0;
       if (attempts.length > 0) {
@@ -399,10 +438,13 @@ export class AdminService {
         costUsd = normChan === 'sms' ? 0.0079 : normChan === 'whatsapp' ? 0.005 : normChan === 'email' ? 0.0001 : 0.0;
       }
 
-      const firstChanObj =
-        Array.isArray(row.channels) && row.channels[0]
-          ? (row.channels[0] as { subject?: string; html?: string; body?: string })
-          : null;
+      const rawVariables = (row.metadata as Record<string, unknown> | undefined) || undefined;
+      const sanitizedVariables = rawVariables
+        ? (Object.fromEntries(Object.entries(rawVariables).filter(([key]) => !key.startsWith('_'))) as Record<
+            string,
+            string | number | boolean | null
+          >)
+        : undefined;
 
       return {
         publicId: row.publicId,
@@ -417,9 +459,9 @@ export class AdminService {
         deliveredAt: row.completedAt?.toISOString(),
         traceparent: `00-${publicId.replace(/[^a-f0-9]/gi, '0').padEnd(32, '0')}-00f067aa0ba902b7-01`,
         content: {
-          subject: firstChanObj?.subject || 'Notification Dispatch',
-          body: firstChanObj?.html || firstChanObj?.body || 'Message Content',
-          variables: (row.metadata as Record<string, string | number | boolean | null>) || undefined,
+          subject,
+          body,
+          variables: sanitizedVariables && Object.keys(sanitizedVariables).length > 0 ? sanitizedVariables : undefined,
         },
         encryption: {
           isEncrypted: true,

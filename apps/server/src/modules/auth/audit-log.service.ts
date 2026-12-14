@@ -4,6 +4,7 @@ import { db } from '../../db';
 import { type AuditLog, auditLogs } from '../../db/schema';
 import { generateMessageId } from '../../utils/id';
 import { logger } from '../../utils/logger';
+import { redactRecipients } from '../../utils/pii-redaction';
 
 import type { UserRole } from './access-policy';
 
@@ -109,25 +110,7 @@ export const AuditLogService = {
     const cloned = JSON.parse(JSON.stringify(data));
 
     if (cloned.recipients && typeof cloned.recipients === 'object') {
-      if (typeof cloned.recipients.email === 'string') {
-        const [local, domain] = cloned.recipients.email.split('@');
-        cloned.recipients.email = `${local.slice(0, 1)}***@${domain || '***'}`;
-      }
-      if (typeof cloned.recipients.phone === 'string') {
-        cloned.recipients.phone = `${cloned.recipients.phone.slice(0, 4)}****${cloned.recipients.phone.slice(-2)}`;
-      }
-      if (typeof cloned.recipients.whatsapp === 'string') {
-        cloned.recipients.whatsapp = `${cloned.recipients.whatsapp.slice(0, 4)}****${cloned.recipients.whatsapp.slice(-2)}`;
-      }
-      if (typeof cloned.recipients.telegramChatId === 'string') {
-        cloned.recipients.telegramChatId = `${cloned.recipients.telegramChatId.slice(0, 2)}****`;
-      }
-      if (Array.isArray(cloned.recipients.fcmTokens)) {
-        cloned.recipients.fcmTokens = cloned.recipients.fcmTokens.map((t: string) => `${t.slice(0, 4)}****`);
-      }
-      if (Array.isArray(cloned.recipients.apnsTokens)) {
-        cloned.recipients.apnsTokens = cloned.recipients.apnsTokens.map((t: string) => `${t.slice(0, 4)}****`);
-      }
+      cloned.recipients = redactRecipients(cloned.recipients);
     }
 
     return cloned;

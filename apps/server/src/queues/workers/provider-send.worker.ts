@@ -31,7 +31,8 @@ import { statisticalAnomalyDetector } from '../../utils/anomaly-detector';
 import { chaosEngine } from '../../utils/chaos-engine';
 import { generateMessageId } from '../../utils/id';
 import { logger } from '../../utils/logger';
-import { decryptProviderCredentials } from '../../utils/payload-encryption';
+import { CryptographicShreddedError, decryptProviderCredentials } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope } from '../../utils/pii-redaction';
 import { providerRetryDelay } from '../../utils/provider-retry';
 import { captureProviderRetryAfter } from '../../utils/provider-retry-context';
 import { formatBullMQPrefix, formatRedisKey } from '../../utils/redis-keys';
@@ -468,16 +469,29 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
       };
     }
 
+    let resolvedRecipient = data.recipient;
+    let resolvedContent = data.content || data.payload;
+    if (!resolvedRecipient || !resolvedContent) {
+      const envelope = await decryptMessageEnvelope(msg);
+      if (!resolvedRecipient) {
+        resolvedRecipient = envelope.recipients as UnifiedRecipient;
+      }
+      if (!resolvedContent) {
+        const matchedChannel = envelope.channels.find((c) => c.channel === data.channel) || envelope.channels[0];
+        resolvedContent = (matchedChannel && 'content' in matchedChannel ? matchedChannel.content : {}) as Record<
+          string,
+          unknown
+        >;
+      }
+    }
+
     const { options: sendOptions } = await applyWhatsAppSessionOptimization(
       targetProviderId,
       {
         id: data.publicId,
         channel: data.channel,
-        recipient: (data.recipient || (msg.recipients as UnifiedRecipient) || '') as UnifiedRecipient,
-        content: (data.content ||
-          data.payload ||
-          (msg.channels?.[0]?.content as Record<string, unknown>) ||
-          {}) as Record<string, unknown>,
+        recipient: (resolvedRecipient || '') as UnifiedRecipient,
+        content: (resolvedContent || {}) as Record<string, unknown>,
         metadata: msg.metadata as Record<string, unknown> | undefined,
       },
       providerConfig,
@@ -580,12 +594,21 @@ export async function processProviderSendJob(data: SendJobData): Promise<void> {
     }
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    if (err instanceof MissingPricingConfigError || errMsg.includes('Invalid provider credential envelope')) {
+    if (
+      err instanceof MissingPricingConfigError ||
+      err instanceof CryptographicShreddedError ||
+      errMsg.includes('Invalid provider credential envelope')
+    ) {
       await handlePermanentFailure({
         data,
         adapterId: adapter.id,
         error: {
-          code: err instanceof MissingPricingConfigError ? 'MISSING_PRICING_CONFIG' : 'INVALID_CREDENTIALS',
+          code:
+            err instanceof MissingPricingConfigError
+              ? 'MISSING_PRICING_CONFIG'
+              : err instanceof CryptographicShreddedError
+                ? 'CRYPTOGRAPHIC_SHREDDED'
+                : 'INVALID_CREDENTIALS',
           message: errMsg,
         },
         errorCategory: ErrorCategory.PERMANENT,

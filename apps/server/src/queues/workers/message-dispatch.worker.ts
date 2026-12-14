@@ -20,7 +20,8 @@ import { SuppressionsService } from '../../modules/suppressions/suppressions.ser
 import { generateMessageId } from '../../utils/id';
 import { logger } from '../../utils/logger';
 import { BoundedLruCache } from '../../utils/lru-cache';
-import { type EncryptedPayload, payloadEncryptionManager } from '../../utils/payload-encryption';
+import { CryptographicShreddedError } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope } from '../../utils/pii-redaction';
 import { extractRecipientIdentifiers } from '../../utils/recipients';
 import { formatBullMQPrefix, formatRedisKey } from '../../utils/redis-keys';
 import { redisClient, redisConnectionOptions } from '../connection';
@@ -118,20 +119,16 @@ export async function resolveProviderForChannel(
 import { CascadeManager } from '../../modules/messaging/cascade-manager';
 import type { CascadeConfig } from '../../modules/messaging/messaging.types';
 
-export async function resolveRouteAndEnqueue(msg: typeof messages.$inferSelect, publicId: string): Promise<void> {
+export async function resolveRouteAndEnqueue(
+  msg: typeof messages.$inferSelect,
+  publicId: string,
+  decrypted?: { recipients: Recipients; channels: ChannelRequest[]; cascade?: CascadeConfig },
+): Promise<void> {
   const budgetExecutionId =
     typeof msg.metadata?._budgetExecutionId === 'string' ? msg.metadata._budgetExecutionId : undefined;
-  const metadataObj = msg.metadata;
-  if (!metadataObj?._encryptedEnvelope) throw new Error('Message payload envelope is required');
-  const decrypted = await payloadEncryptionManager.decryptPayload<{
-    recipients: Recipients;
-    channels: ChannelRequest[];
-    cascade?: CascadeConfig;
-  }>(metadataObj._encryptedEnvelope as EncryptedPayload);
-  if (!decrypted?.recipients || !Array.isArray(decrypted.channels)) throw new Error('Invalid message payload envelope');
-  const { recipients: recipient, channels } = decrypted;
+  const envelope = decrypted ?? (await decryptMessageEnvelope(msg));
+  const { recipients: recipient, channels, cascade } = envelope;
 
-  const cascade = metadataObj?.cascade as CascadeConfig | undefined;
   if (cascade?.enabled && cascade?.steps?.length) {
     await CascadeManager.executeCascadeStep(publicId, 0, async (stepData) => {
       const channel = stepData.channel as Channel;
@@ -221,8 +218,32 @@ export async function processDispatchJob(publicId: string): Promise<void> {
   const msg = msgList[0];
   const now = new Date();
 
+  let decrypted: Awaited<ReturnType<typeof decryptMessageEnvelope>>;
+  try {
+    decrypted = await decryptMessageEnvelope(msg);
+  } catch (err) {
+    if (err instanceof CryptographicShreddedError) {
+      await db
+        .update(messages)
+        .set({ state: MessageState.FAILED, completedAt: now, updatedAt: now })
+        .where(partitionWhere);
+
+      await db.insert(messageEvents).values({
+        id: generateMessageId(),
+        messageId: publicId,
+        type: 'recipient.shredded',
+        source: EventSource.ROUTER,
+        metadata: { reason: 'cryptographic_shredded', recipientId: err.recipientId },
+        occurredAt: now,
+        createdAt: now,
+      });
+      return;
+    }
+    throw err;
+  }
+
   // 1. Policy check: Rate limiting
-  const channels = msg.channels;
+  const channels = decrypted.channels;
   const primaryChannel = channels[0]?.channel;
 
   const rateCheck = await PolicyEngine.checkRateLimit({
@@ -254,7 +275,7 @@ export async function processDispatchJob(publicId: string): Promise<void> {
   // actual price is known. A coarse precheck incorrectly rejects free routes.
 
   // 3. Suppression check
-  const extracted = extractRecipientIdentifiers(msg.recipients, msg.userId);
+  const extracted = extractRecipientIdentifiers(decrypted.recipients, msg.userId);
   const identifiers = extracted.map((e) => e.raw).filter(Boolean);
 
   if (identifiers.length > 0) {
@@ -291,12 +312,12 @@ export async function processDispatchJob(publicId: string): Promise<void> {
     messageId: publicId,
     type: EventType.ROUTING_RESOLVED,
     source: EventSource.ROUTER,
-    metadata: { team: msg.team, category: msg.category, channelCount: msg.channels?.length ?? 0 },
+    metadata: { team: msg.team, category: msg.category, channelCount: channels.length },
     occurredAt: now,
     createdAt: now,
   });
 
-  await resolveRouteAndEnqueue(msg, publicId);
+  await resolveRouteAndEnqueue(msg, publicId, decrypted);
 }
 
 export function createMessageDispatchWorker(queue = dispatchQueue, concurrency = 10) {

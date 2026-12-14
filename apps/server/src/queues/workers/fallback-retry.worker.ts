@@ -5,6 +5,8 @@ import { messageAttempts, messages } from '../../db/schema';
 import { computePartitionWindow } from '../../modules/messaging/messaging.service';
 import { AttemptOrigin, AttemptState, type Channel, JobName, QueueName } from '../../modules/messaging/messaging.types';
 import { getDefaultProviderForChannel, ProviderRegistry } from '../../modules/providers/core/provider-registry';
+import { CryptographicShreddedError } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope } from '../../utils/pii-redaction';
 import { formatBullMQPrefix } from '../../utils/redis-keys';
 import { redisConnectionOptions } from '../connection';
 import { ensureProviderSendWorker, getProviderSendQueue } from '../provider-queues';
@@ -33,13 +35,44 @@ export function checkFallbackTriggerEligible(
 }
 
 export function resolveFallbackContent(
-  msg: typeof messages.$inferSelect,
+  channels: ReadonlyArray<{ channel: string; content?: Record<string, unknown> }>,
   channel: Channel,
   targetContent?: Record<string, unknown>,
+  fallback?: unknown,
+  triggerChannel?: string,
+  triggerEvent?: string,
+  targetIndex?: number,
 ): Record<string, unknown> | undefined {
   if (targetContent) return targetContent;
-  const channelList = msg.channels as Array<{ channel: string; content: Record<string, unknown> }>;
-  return channelList.find((c) => c.channel === channel)?.content;
+  if (fallback && typeof fallback === 'object') {
+    const fb = fallback as {
+      rules?: Array<{
+        when?: { channel?: string; event?: string };
+        send?: Array<{ channel: string; content?: Record<string, unknown> }>;
+      }>;
+      targetChannels?: Array<{ channel: string; content?: Record<string, unknown> }>;
+    };
+    if (Array.isArray(fb.rules) && triggerChannel && triggerEvent) {
+      for (const rule of fb.rules) {
+        if (rule.when?.channel === triggerChannel && rule.when?.event === triggerEvent && Array.isArray(rule.send)) {
+          const matched =
+            typeof targetIndex === 'number' && rule.send[targetIndex]?.channel === channel
+              ? rule.send[targetIndex]
+              : rule.send.find((s) => s.channel === channel);
+          if (matched?.content) return matched.content;
+        }
+      }
+    }
+    if (Array.isArray(fb.targetChannels)) {
+      const matched =
+        typeof targetIndex === 'number' && fb.targetChannels[targetIndex]?.channel === channel
+          ? fb.targetChannels[targetIndex]
+          : fb.targetChannels.find((t) => t.channel === channel);
+      if (matched?.content) return matched.content;
+    }
+  }
+  const channelItem = channels.find((c) => c.channel === channel);
+  return channelItem?.content;
 }
 
 export async function processFallbackRetryJob(data: FallbackRetryJobData): Promise<void> {
@@ -69,10 +102,26 @@ export async function processFallbackRetryJob(data: FallbackRetryJobData): Promi
   const msg = msgList[0];
   if ((data.budgetExecutionId ?? '') !== (msg.metadata?._budgetExecutionId ?? '')) return;
 
+  let envelope: Awaited<ReturnType<typeof decryptMessageEnvelope>>;
+  try {
+    envelope = await decryptMessageEnvelope(msg);
+  } catch (err) {
+    if (err instanceof CryptographicShreddedError) return;
+    throw err;
+  }
+
   // 2. Dispatch Fallback Channels to Dedicated Per-Provider Sending Queues
   for (const [targetIndex, target] of targetChannels.entries()) {
     const channel = target.channel as Channel;
-    const fallbackContent = resolveFallbackContent(msg, channel, target.content);
+    const fallbackContent = resolveFallbackContent(
+      envelope.channels as Array<{ channel: string; content?: Record<string, unknown> }>,
+      channel,
+      target.content,
+      envelope.fallback,
+      triggerChannel,
+      triggerEvent,
+      targetIndex,
+    );
 
     if (fallbackContent) {
       const adapters = ProviderRegistry.getByChannel(channel);
@@ -87,7 +136,7 @@ export async function processFallbackRetryJob(data: FallbackRetryJobData): Promi
           publicId,
           channel,
           content: fallbackContent,
-          recipient: msg.recipients,
+          recipient: envelope.recipients,
           budgetExecutionId: data.budgetExecutionId,
           budgetStep: `fallback-${triggerChannel}-${triggerEvent}-${targetIndex}`,
           origin: AttemptOrigin.FALLBACK,
@@ -119,6 +168,13 @@ export const fallbackRetryWorker = new Worker(
           and(eq(messages.publicId, publicId), gte(messages.createdAt, startDate), lte(messages.createdAt, endDate)),
         );
       if (!current || (budgetExecutionId ?? '') !== (current.metadata?._budgetExecutionId ?? '')) return;
+      let envelope: Awaited<ReturnType<typeof decryptMessageEnvelope>>;
+      try {
+        envelope = await decryptMessageEnvelope(current);
+      } catch (err) {
+        if (err instanceof CryptographicShreddedError) return;
+        throw err;
+      }
       await CascadeManager.executeCascadeStep(publicId, stepIndex, async (stepData) => {
         const channel = stepData.channel as Channel;
         const adapters = ProviderRegistry.getByChannel(channel);
@@ -131,7 +187,7 @@ export const fallbackRetryWorker = new Worker(
           publicId,
           channel,
           content: stepData.content || {},
-          recipient: (job.data as { recipient?: Record<string, unknown> })?.recipient || {},
+          recipient: (job.data as { recipient?: Record<string, unknown> })?.recipient || envelope.recipients,
           budgetExecutionId,
           budgetStep: `cascade-${stepIndex}`,
           origin: AttemptOrigin.FALLBACK,

@@ -6,10 +6,12 @@ import { DlqService } from '../src/modules/messaging/dlq.service';
 import {
   AttemptOrigin,
   Channel,
+  type ChannelRequest,
   MessagePriority,
   MessageState,
   OutboxState,
   OutboxType,
+  type Recipients,
 } from '../src/modules/messaging/messaging.types';
 import { PolicyEngine, updateMonthlyBudgetUsage } from '../src/modules/policies/policy-engine';
 import { ErrorCategory } from '../src/modules/providers/core/provider-types';
@@ -17,6 +19,8 @@ import { MicroBatchIngestionPipeline } from '../src/modules/webhooks/micro-batch
 import { processOutboxBatchForShard } from '../src/queues/workers/outbox-relay.worker';
 import { handlePermanentFailure, handleSendSuccess } from '../src/queues/workers/provider-send.worker';
 import { generateMessageId } from '../src/utils/id';
+import { payloadEncryptionManager, recipientKeyId } from '../src/utils/payload-encryption';
+import { redactRecipients, stripChannelContent } from '../src/utils/pii-redaction';
 
 describe('Concurrency Hardening & Planetary-Scale Resilience Test Suite', () => {
   const testPrefix = `harden_${Date.now()}`;
@@ -246,6 +250,8 @@ describe('Concurrency Hardening & Planetary-Scale Resilience Test Suite', () => 
       const replayMsgId = generateMessageId();
       const now = new Date();
 
+      const replayRecipients: Recipients = { phone: '+15550001111' };
+      const replayChannels: ChannelRequest[] = [{ channel: Channel.SMS, content: { text: 'Replay Test' } }];
       await db.insert(messages).values({
         id: replayMsgId.replace('msg_', ''),
         publicId: replayMsgId,
@@ -255,8 +261,14 @@ describe('Concurrency Hardening & Planetary-Scale Resilience Test Suite', () => 
         country: 'US',
         state: MessageState.FAILED,
         priority: MessagePriority.CRITICAL,
-        recipients: { phone: '+15550001111' },
-        channels: [{ channel: Channel.SMS, content: { text: 'Replay Test' } }],
+        recipients: redactRecipients(replayRecipients) as Recipients,
+        channels: stripChannelContent(replayChannels) as unknown as ChannelRequest[],
+        metadata: {
+          _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+            { recipients: replayRecipients, channels: replayChannels },
+            recipientKeyId(testTeam, 'usr_replay'),
+          ),
+        },
         completedAt: now,
         createdAt: now,
         updatedAt: now,

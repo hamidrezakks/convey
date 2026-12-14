@@ -14,7 +14,14 @@ import {
   tenants,
 } from '../src/db/schema';
 import { DlqService } from '../src/modules/messaging/dlq.service';
-import { AttemptOrigin, Channel, MessagePriority, MessageState } from '../src/modules/messaging/messaging.types';
+import {
+  AttemptOrigin,
+  Channel,
+  type ChannelRequest,
+  MessagePriority,
+  MessageState,
+  type Recipients,
+} from '../src/modules/messaging/messaging.types';
 import { BudgetService } from '../src/modules/policies/budget.service';
 import { estimateBudgetUnits } from '../src/modules/policies/budget-estimate';
 import { PolicyEngine } from '../src/modules/policies/policy-engine';
@@ -25,6 +32,8 @@ import { twilioSmsModule } from '../src/modules/providers/sms/twilio';
 import { ReportingService } from '../src/modules/reports/reporting.service';
 import { processProviderSendJob } from '../src/queues/workers/provider-send.worker';
 import { generateMessageId } from '../src/utils/id';
+import { payloadEncryptionManager, recipientKeyId } from '../src/utils/payload-encryption';
+import { redactRecipients, stripChannelContent } from '../src/utils/pii-redaction';
 
 const prefix = `budget_${crypto.randomUUID()}`;
 const teams: string[] = [];
@@ -93,6 +102,8 @@ describe('Durable budget enforcement', () => {
           });
         const team = await policy('1');
         const id = generateMessageId();
+        const recipients: Recipients = { phone: '+15550000001' };
+        const channels: ChannelRequest[] = [{ channel: Channel.SMS, content: { text: 'test' } }];
         await db.insert(messages).values({
           id,
           publicId: id,
@@ -103,8 +114,14 @@ describe('Durable budget enforcement', () => {
           priority: MessagePriority.NORMAL,
           state: MessageState.DISPATCHED,
           isSandbox: mode === 'sandbox',
-          recipients: { phone: '+15550000001' },
-          channels: [{ channel: Channel.SMS, content: { text: 'test' } }],
+          recipients: redactRecipients(recipients) as Recipients,
+          channels: stripChannelContent(channels) as unknown as ChannelRequest[],
+          metadata: {
+            _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+              { recipients, channels },
+              recipientKeyId(team, 'budget-test'),
+            ),
+          },
         });
         await processProviderSendJob({
           publicId: id,
@@ -199,6 +216,8 @@ describe('Durable budget enforcement', () => {
       const jobs = await Promise.all(
         Array.from({ length: 8 }, async () => {
           const id = generateMessageId();
+          const recipients: Recipients = { phone: '+15550000000' };
+          const channels: ChannelRequest[] = [{ channel: Channel.SMS, content: { text: 'test' } }];
           await db.insert(messages).values({
             id,
             publicId: id,
@@ -208,8 +227,14 @@ describe('Durable budget enforcement', () => {
             country: 'US',
             priority: MessagePriority.NORMAL,
             state: MessageState.DISPATCHED,
-            recipients: { phone: '+15550000000' },
-            channels: [{ channel: Channel.SMS, content: { text: 'test' } }],
+            recipients: redactRecipients(recipients) as Recipients,
+            channels: stripChannelContent(channels) as unknown as ChannelRequest[],
+            metadata: {
+              _encryptedEnvelope: payloadEncryptionManager.encryptPayload(
+                { recipients, channels },
+                recipientKeyId(team, 'budget-test'),
+              ),
+            },
           });
           return {
             publicId: id,

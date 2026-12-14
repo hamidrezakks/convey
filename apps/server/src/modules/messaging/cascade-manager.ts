@@ -6,6 +6,8 @@ import { redisClient } from '../../queues/connection';
 import { DEFAULT_QUEUE_JOB_OPTIONS, fallbackRetryQueue } from '../../queues/queue-definitions';
 import { generateMessageId } from '../../utils/id';
 import { logger } from '../../utils/logger';
+import { CryptographicShreddedError } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope } from '../../utils/pii-redaction';
 import { formatRedisKey } from '../../utils/redis-keys';
 import { computePartitionWindow } from './messaging.service';
 import {
@@ -163,8 +165,16 @@ export const CascadeManager = {
     }
 
     const msg = msgList[0];
-    const metadata = msg.metadata as { cascade?: CascadeConfig } | undefined;
-    const cascade = metadata?.cascade;
+    let cascade: CascadeConfig | undefined;
+    try {
+      const envelope = await decryptMessageEnvelope(msg);
+      cascade = envelope.cascade ?? (msg.metadata as { cascade?: CascadeConfig } | undefined)?.cascade;
+    } catch (err) {
+      if (err instanceof CryptographicShreddedError) {
+        return false;
+      }
+      throw err;
+    }
 
     if (!cascade || !Array.isArray(cascade.steps) || !cascade.steps.length) {
       return false;

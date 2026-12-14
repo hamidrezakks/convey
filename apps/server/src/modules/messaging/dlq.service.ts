@@ -3,7 +3,8 @@ import { db } from '../../db';
 import { messageAttempts, messages, outbox } from '../../db/schema';
 import { getUtcMonthBoundary } from '../../utils/date';
 import { generateMessageId, parseMessageIdTimestamp } from '../../utils/id';
-import { payloadEncryptionManager, recipientKeyId } from '../../utils/payload-encryption';
+import { CryptographicShreddedError, payloadEncryptionManager, recipientKeyId } from '../../utils/payload-encryption';
+import { decryptMessageEnvelope, redactRecipients, stripChannelContent } from '../../utils/pii-redaction';
 import type { TenantScope } from '../auth/tenant-scope';
 import { resolveRecipientId } from './messaging.service';
 import { type ChannelRequest, MessageState, OutboxState, OutboxType, type Recipients } from './messaging.types';
@@ -146,6 +147,14 @@ export const DlqService = {
         );
 
       for (const msg of msgList) {
+        try {
+          await decryptMessageEnvelope(msg);
+        } catch (err) {
+          if (err instanceof CryptographicShreddedError) {
+            continue;
+          }
+          throw err;
+        }
         const publicId = msg.publicId;
         const outboxId = generateMessageId();
 
@@ -249,14 +258,24 @@ export const DlqService = {
       if (!msgList.length) continue;
       const msg = msgList[0];
 
-      const mergedRecipients = {
-        ...(msg.recipients as Record<string, unknown>),
+      let envelope: Awaited<ReturnType<typeof decryptMessageEnvelope>>;
+      try {
+        envelope = await decryptMessageEnvelope(msg);
+      } catch (err) {
+        if (err instanceof CryptographicShreddedError) {
+          continue;
+        }
+        throw err;
+      }
+
+      const mergedRecipients: Recipients = {
+        ...envelope.recipients,
         ...(params.mutations?.recipients || {}),
       };
 
-      const mergedChannels = params.mutations?.channels || (msg.channels as ChannelRequest[]);
+      const mergedChannels: ChannelRequest[] = params.mutations?.channels || envelope.channels;
       const baseMetadata = (msg.metadata as Record<string, unknown>) || {};
-      const identity = resolveRecipientId(mergedRecipients as Recipients, msg.userId ?? undefined) || publicId;
+      const identity = resolveRecipientId(mergedRecipients, msg.userId ?? undefined) || publicId;
       const recipientId = recipientKeyId(msg.team, identity);
       const mergedMetadata = {
         ...baseMetadata,
@@ -265,7 +284,8 @@ export const DlqService = {
           {
             recipients: mergedRecipients,
             channels: mergedChannels,
-            cascade: baseMetadata.cascade,
+            cascade: envelope.cascade,
+            fallback: envelope.fallback,
           },
           recipientId,
         ),
@@ -291,8 +311,8 @@ export const DlqService = {
         const updated = await tx
           .update(messages)
           .set({
-            recipients: mergedRecipients,
-            channels: mergedChannels,
+            recipients: redactRecipients(mergedRecipients) as Recipients,
+            channels: stripChannelContent(mergedChannels) as unknown as ChannelRequest[],
             metadata: { ...mergedMetadata, _budgetExecutionId: outboxId },
             isSandbox: scope?.isSandbox ?? params.isSandbox ?? msg.isSandbox,
             state: MessageState.ACCEPTED,
