@@ -73,3 +73,7 @@ __pycache__/
 env/
 venv/
 
+
+# Worktrees & SDD scratch
+.worktrees/
+.superpowers/
