@@ -13,17 +13,17 @@ export function Footer() {
           <div className="sm:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-500/40 flex items-center justify-center">
-                <Zap className="w-4 h-4 text-sky-400 fill-sky-400" />
+                <Zap className="w-4 h-4 text-sky-400 fill-sky-400" aria-hidden="true" />
               </div>
               <span className="text-base font-extrabold text-white tracking-tight font-display">CONVEY</span>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed max-w-sm">
-              Self-hosted, pre-release communication service with an optional Go recipient gateway. Built with Bun,
-              Hono, PostgreSQL range-partitioning, and BullMQ.
+              Self-hosted, pre-release communication service with an optional Go recipient gateway. Built with Bun
+              1.4.5, Hono + Zod v4, PostgreSQL 18 range-partitioning, and BullMQ.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Badge variant="success" size="sm" className="text-[10px]">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 motion-safe:animate-pulse" />
                 Pre-release Candidate
               </Badge>
               <Badge variant="outline" size="sm" className="text-[10px] font-mono">
@@ -75,27 +75,42 @@ export function Footer() {
             <ul className="space-y-2">
               <li>
                 <Link href="/docs/examples" className="hover:text-sky-400 transition-colors block py-0.5">
-                  Architectural Recipes
+                  Core Examples (4 Langs)
+                </Link>
+              </li>
+              <li>
+                <Link href="/docs/channel-examples" className="hover:text-sky-400 transition-colors block py-0.5">
+                  Channel Payloads
+                </Link>
+              </li>
+              <li>
+                <Link href="/docs/cookbook" className="hover:text-sky-400 transition-colors block py-0.5">
+                  Integration Cookbook
+                </Link>
+              </li>
+              <li>
+                <Link href="/docs/plugins-examples" className="hover:text-sky-400 transition-colors block py-0.5">
+                  Inbox &amp; Preferences Plugins
                 </Link>
               </li>
               <li>
                 <Link href="/docs/webhooks" className="hover:text-sky-400 transition-colors block py-0.5">
-                  Inbound Webhooks & DLR
+                  Inbound Webhooks &amp; DLR
                 </Link>
               </li>
               <li>
                 <Link href="/docs/benchmarks" className="hover:text-sky-400 transition-colors block py-0.5">
-                  Benchmark Evidence & Limits
+                  Benchmark Evidence &amp; Limits
                 </Link>
               </li>
               <li>
                 <Link href="/docs/deployment" className="hover:text-sky-400 transition-colors block py-0.5">
-                  Deployment & Operations
+                  Deployment &amp; Operations
                 </Link>
               </li>
               <li>
                 <Link href="/docs/sdks" className="hover:text-sky-400 transition-colors block py-0.5">
-                  TypeScript, Python & Go
+                  TypeScript, Python &amp; Go
                 </Link>
               </li>
             </ul>

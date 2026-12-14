@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     default: 'Convey — Communication Service & Recipient Gateway',
   },
   description:
-    'Self-hosted, pre-release communication service with durable message acceptance, encrypted payload storage, provider adapters, client SDKs, and an optional Go recipient gateway.',
+    'One self-hosted communication API for Email, SMS, WhatsApp, Push, and Chat—with transactional PG 18 outbox durability, AES-256-GCM PII encryption, automatic channel fallback, typed SDKs, and an optional Go recipient gateway.',
   keywords: [
     'convey',
     'notification engine',

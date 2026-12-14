@@ -1,6 +1,18 @@
 'use client';
 
-import { Activity, ArrowUpRight, BookOpen, Cpu, Menu, Radio, Sliders, Terminal, X, Zap } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  BookOpen,
+  Cpu,
+  Menu,
+  Radio,
+  ShieldCheck,
+  Sliders,
+  Terminal,
+  X,
+  Zap,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
@@ -29,10 +41,11 @@ export function Navbar() {
   }, [mobileMenuOpen]);
 
   const navLinks = [
-    { href: '/docs', label: 'Documentation', icon: BookOpen, isPrimary: true },
-    { href: '#architecture', label: 'Architecture', icon: Cpu },
+    { href: '/docs', label: 'Docs', icon: BookOpen, isPrimary: true },
+    { href: '#why-convey', label: 'Why Convey', icon: ShieldCheck },
     { href: '#playground', label: 'Playground', icon: Terminal },
     { href: '#recipes', label: 'Recipes', icon: Zap },
+    { href: '#architecture', label: 'Architecture', icon: Cpu },
     { href: '#providers', label: 'Providers', icon: Radio },
     { href: '#benchmarks', label: 'Benchmarks', icon: Activity },
   ];
@@ -48,7 +61,7 @@ export function Navbar() {
         >
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500 to-cyan-400 p-0.5 shadow-lg shadow-sky-500/20 group-hover:scale-105 transition-transform">
             <div className="w-full h-full bg-[#070b12] rounded-[10px] flex items-center justify-center">
-              <Zap className="w-4 h-4 text-sky-400 fill-sky-400" />
+              <Zap className="w-4 h-4 text-sky-400 fill-sky-400" aria-hidden="true" />
             </div>
           </div>
           <div className="flex flex-col">
@@ -62,7 +75,7 @@ export function Navbar() {
         </Link>
 
         {/* Center Nav Links (Desktop) */}
-        <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
+        <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
           {navLinks.map((link) => {
             const Icon = link.icon;
             if (link.href.startsWith('/')) {
@@ -74,7 +87,10 @@ export function Navbar() {
                     link.isPrimary ? 'text-white font-semibold hover:text-sky-400' : 'hover:text-sky-400'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${link.isPrimary ? 'text-sky-400' : 'text-slate-400'}`} />
+                  <Icon
+                    className={`w-3.5 h-3.5 ${link.isPrimary ? 'text-sky-400' : 'text-slate-400'}`}
+                    aria-hidden="true"
+                  />
                   <span>{link.label}</span>
                 </Link>
               );
@@ -85,7 +101,7 @@ export function Navbar() {
                 href={link.href}
                 className="flex items-center gap-1.5 hover:text-sky-400 transition-colors"
               >
-                <Icon className="w-3.5 h-3.5 text-slate-400" />
+                <Icon className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
                 <span>{link.label}</span>
               </a>
             );
@@ -98,9 +114,9 @@ export function Navbar() {
             href="/docs/quickstart#start-the-operator-console"
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
           >
-            <Sliders className="w-3.5 h-3.5 text-cyan-400" />
+            <Sliders className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
             <span>Console Setup</span>
-            <ArrowUpRight className="w-3 h-3 text-slate-500" />
+            <ArrowUpRight className="w-3 h-3 text-slate-500" aria-hidden="true" />
           </Link>
 
           <a
@@ -108,8 +124,7 @@ export function Navbar() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub Repository"
-            className="hidden xs:inline-flex p-2 rounded-lg border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-            title="GitHub Repository"
+            className="hidden sm:inline-flex p-2 rounded-lg border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
           >
             <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -146,7 +161,7 @@ export function Navbar() {
       {mobileMenuOpen && (
         <nav
           id="mobile-navigation"
-          aria-label="Mobile navigation"
+          aria-label="Mobile"
           className="lg:hidden absolute inset-x-0 top-full max-h-[calc(100dvh-4rem-1px)] z-50 bg-[#070b12] border-b border-slate-800 p-4 overflow-y-auto overscroll-contain space-y-4 shadow-xl"
         >
           {/* Main Navigation Links */}
