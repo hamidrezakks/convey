@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@convey/shared": "workspace:*",
-    "drizzle-orm": "1.0.0-rc.5-5935859",
+    "drizzle-orm": "1.0.0-rc.6",
     "hono": "^4.13.26",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "1.4.5"

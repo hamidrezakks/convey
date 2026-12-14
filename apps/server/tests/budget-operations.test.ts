@@ -37,7 +37,9 @@ test('reconciliation enforces team scope and atomically records a single audit',
     BudgetService.settle(hold.id, 'released', audit),
   ]);
   expect(await BudgetService.listHolds(team)).toHaveLength(0);
-  const rows = await db.execute(sql`SELECT * FROM budget_reconciliations WHERE reservation_id = ${hold.id}`);
+  const rows = await db.execute<{ actor_id: string }>(
+    sql`SELECT * FROM budget_reconciliations WHERE reservation_id = ${hold.id}`,
+  );
   expect(rows).toHaveLength(1);
   expect(rows[0].actor_id).toBe('operator');
   await expect(BudgetService.settle(hold.id, 'committed', audit)).rejects.toThrow('already settled differently');

@@ -59,6 +59,26 @@ function TestWrapper({
   );
 }
 
+function ModeConsumer() {
+  const { mode, isEngineer, isOps, toggleMode, setMode } = useUiMode();
+  return (
+    <div>
+      <span data-testid="mode-display">{mode}</span>
+      <span data-testid="is-engineer">{isEngineer ? 'true' : 'false'}</span>
+      <span data-testid="is-ops">{isOps ? 'true' : 'false'}</span>
+      <button type="button" onClick={toggleMode} data-testid="toggle-btn">
+        Toggle
+      </button>
+      <button type="button" onClick={() => setMode('ops')} data-testid="set-ops-btn">
+        Set Ops
+      </button>
+      <button type="button" onClick={() => setMode('engineer')} data-testid="set-eng-btn">
+        Set Eng
+      </button>
+    </div>
+  );
+}
+
 describe('Convey Dual-Mode UI System (Engineering Mode vs Operations Mode)', () => {
   beforeEach(() => {
     cleanup();
@@ -73,26 +93,6 @@ describe('Convey Dual-Mode UI System (Engineering Mode vs Operations Mode)', () 
   });
 
   describe('UiModeProvider & useUiMode Hook', () => {
-    function ModeConsumer() {
-      const { mode, isEngineer, isOps, toggleMode, setMode } = useUiMode();
-      return (
-        <div>
-          <span data-testid="mode-display">{mode}</span>
-          <span data-testid="is-engineer">{isEngineer ? 'true' : 'false'}</span>
-          <span data-testid="is-ops">{isOps ? 'true' : 'false'}</span>
-          <button type="button" onClick={toggleMode} data-testid="toggle-btn">
-            Toggle
-          </button>
-          <button type="button" onClick={() => setMode('ops')} data-testid="set-ops-btn">
-            Set Ops
-          </button>
-          <button type="button" onClick={() => setMode('engineer')} data-testid="set-eng-btn">
-            Set Eng
-          </button>
-        </div>
-      );
-    }
-
     it('initializes with default engineering mode when no localStorage value is present', () => {
       const { getByTestId } = render(
         <TestWrapper defaultMode="engineer">

@@ -8,28 +8,28 @@ import { NAV_GROUPS, type NavGroupConfig, type NavItemConfig } from '../src/comp
 import { TraceWaterfall } from '../src/components/trace/TraceWaterfall';
 import { Dialog, DialogContent } from '../src/components/ui/dialog';
 
+function TestDialogWrapper() {
+  const [open, setOpen] = useState(true);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(false)}>
+        Close Modal
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <div>Modal Open Content</div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 describe('Web Navigation, UI Hardening & Edge Cases Suite', () => {
   beforeEach(() => {
     document.body.style.overflow = '';
   });
 
   it('locks body scroll when Dialog is open and unlocks on close', () => {
-    function TestDialogWrapper() {
-      const [open, setOpen] = useState(true);
-      return (
-        <div>
-          <button type="button" onClick={() => setOpen(false)}>
-            Close Modal
-          </button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent>
-              <div>Modal Open Content</div>
-            </DialogContent>
-          </Dialog>
-        </div>
-      );
-    }
-
     const { unmount } = render(<TestDialogWrapper />);
     expect(document.body.style.overflow).toBe('hidden');
 

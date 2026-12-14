@@ -10,8 +10,7 @@ export enum ASTTokenType {
 }
 
 export type ASTToken =
-  | { type: ASTTokenType.TEXT; value: string }
-  | { type: ASTTokenType.VAR; key: string; defaultValue?: string };
+  { type: ASTTokenType.TEXT; value: string } | { type: ASTTokenType.VAR; key: string; defaultValue?: string };
 
 export function getWhatsAppTemplateKey(providerId: string, templateId: string): string {
   return formatRedisKey(`wa:template:${providerId}:${templateId}`);
