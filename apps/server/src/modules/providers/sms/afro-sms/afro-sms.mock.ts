@@ -1,32 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class AfroSmsMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('afro-sms') || lower.includes('afrosms');
+  matchesRequest(url: string) {
+    return url === 'https://api.afromessage.com/api/send';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        acknowledge: 'success',
-        message_id: providerMessageId,
-        status: 'sent',
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { message_id: providerMessageId, status: 'DELIVERED', phone: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return Response.json({ acknowledge: 'success', response: { message_id: id } }, { status: 200 });
   }
 }
-
 export const afroSmsMock = new AfroSmsMockHandler();

@@ -9,6 +9,8 @@
       "!**/.system_generated",
       "!**/.next",
       "!**/.source",
+      "!apps/website/out",
+      "!apps/website/content/docs/integrations",
       "!**/next-env.d.ts"
     ]
   },

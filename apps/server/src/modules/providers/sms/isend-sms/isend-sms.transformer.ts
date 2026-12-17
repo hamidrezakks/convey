@@ -1,50 +1,27 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { IsendSmsAdapterConfig, IsendSmsApiRequest, IsendSmsApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class IsendSmsTransformer
-  implements ProviderTransformer<IsendSmsAdapterConfig, IsendSmsApiRequest, IsendSmsApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: IsendSmsAdapterConfig): IsendSmsApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: IsendSmsApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `ISEND_SMS_ERROR_${statusCode}`,
-        message: response.message || response.error || 'IsendSms SMS API request failed',
-        category: httpErrorCategory(statusCode),
+// iSendSMS messages v1
+export const isendSmsTransformer: Protocol = {
+  id: 'isend-sms',
+  required: ['apiKey', 'senderId'],
+  validate: (c) => /^[1-9]\d*$/.test(c.senderId),
+  request: (c, to, message) =>
+    json(
+      'https://www.isendsms.com/api/v1/messages/send',
+      {
+        sender_ids: [c.senderId],
+        mobile_numbers: [`+${to}`],
+        type: 'SMS',
+        message,
+        recurring: false,
+        delivery_report: false,
       },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const isendSmsTransformer = new IsendSmsTransformer();
+      { Authorization: `Bearer ${c.apiKey}`, Accept: 'application/json' },
+    ),
+  accept: (r, status) =>
+    status === 201 &&
+    r.type === 'SMS' &&
+    ['Pending', 'Queued', 'Processing', 'Processed', 'Scheduled'].includes(String(r.status))
+      ? accepted(r.id)
+      : undefined,
+};

@@ -1,50 +1,29 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { KannelAdapterConfig, KannelApiRequest, KannelApiResponse } from './types';
+import type { Protocol } from '../outbound';
 
-export class KannelTransformer
-  implements ProviderTransformer<KannelAdapterConfig, KannelApiRequest, KannelApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: KannelAdapterConfig): KannelApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: KannelApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
+// Kannel 1.4 sendsms HTTP POST
+export const kannelTransformer: Protocol = {
+  id: 'kannel',
+  required: ['gatewayUrl', 'username', 'password', 'from'],
+  validate: (c) => {
+    try {
+      const u = new URL(c.gatewayUrl);
+      return (
+        u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && u.pathname.endsWith('/sendsms')
+      );
+    } catch {
+      return false;
     }
-
-    return {
-      success: false,
-      error: {
-        code: `KANNEL_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Kannel SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const kannelTransformer = new KannelTransformer();
+  },
+  request: (c, to, text) => ({
+    url: c.gatewayUrl,
+    headers: {
+      'Content-Type': 'text/plain; charset=UTF-8',
+      'X-Kannel-Username': c.username,
+      'X-Kannel-Password': c.password,
+      'X-Kannel-From': c.from,
+      'X-Kannel-To': `+${to}`,
+    },
+    body: text,
+  }),
+  accept: (_r, status, raw) => (status === 202 && raw === '0: Accepted for delivery' ? { success: true } : undefined),
+};

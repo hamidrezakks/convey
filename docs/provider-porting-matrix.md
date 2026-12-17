@@ -12,6 +12,7 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 |---|---|
 | Repaired send path | Concrete send/authentication changes in this audit; offline tests listed above. Live verification and full optional-feature parity remain pending. |
 | Present; protocol review pending | Module exists and shared invariants pass. Vendor-specific send, attachment, template, batch and receipt parity are not certified. |
+| Outbound SMS | Single-recipient text submission covered by offline request and response tests. No delivery receipt handler or live certification. |
 | Unavailable | Native send was an invented generic endpoint. Adapter now rejects before network I/O, even with an override URL. |
 
 ## Module-by-module inventory
@@ -64,44 +65,44 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 | push | `pusher-beams` | Present; protocol review pending |
 | push | `pushpad` | Present; protocol review pending |
 | sms | `africas-talking` | Present; protocol review pending |
-| sms | `afro-sms` | Unavailable |
+| sms | `afro-sms` | Outbound SMS |
 | sms | `azure-sms` | Repaired send path |
 | sms | `bandwidth` | Present; protocol review pending |
 | sms | `brevo-sms` | Repaired send path |
 | sms | `bulk-sms` | Present; protocol review pending |
-| sms | `burst-sms` | Unavailable |
+| sms | `burst-sms` | Outbound SMS |
 | sms | `cequens` | Present; protocol review pending |
-| sms | `clickatell` | Unavailable |
+| sms | `clickatell` | Outbound SMS |
 | sms | `clicksend` | Present; protocol review pending |
-| sms | `cm-telecom` | Unavailable |
+| sms | `cm-telecom` | Outbound SMS |
 | sms | `eazy-sms` | Unavailable |
 | sms | `firetext` | Repaired send path |
 | sms | `forty-six-elks` | Repaired send path |
 | sms | `generic-sms` | Present; protocol review pending |
-| sms | `gupshup` | Unavailable |
+| sms | `gupshup` | Outbound SMS |
 | sms | `imedia` | Unavailable |
 | sms | `infobip` | Present; protocol review pending |
-| sms | `isend-sms` | Unavailable |
-| sms | `isendpro-sms` | Unavailable |
-| sms | `kannel` | Unavailable |
-| sms | `maqsam` | Unavailable |
+| sms | `isend-sms` | Outbound SMS |
+| sms | `isendpro-sms` | Outbound SMS |
+| sms | `kannel` | Outbound SMS |
+| sms | `maqsam` | Outbound SMS |
 | sms | `messagebird` | Repaired send path |
-| sms | `mobishastra` | Unavailable |
+| sms | `mobishastra` | Outbound SMS |
 | sms | `nexmo` | Repaired send path |
 | sms | `plivo` | Present; protocol review pending |
-| sms | `ring-central` | Unavailable |
+| sms | `ring-central` | Outbound SMS |
 | sms | `ruach-sms` | Unavailable |
-| sms | `sendchamp` | Unavailable |
-| sms | `simpletexting` | Unavailable |
+| sms | `sendchamp` | Outbound SMS |
+| sms | `simpletexting` | Outbound SMS |
 | sms | `sinch` | Repaired send path |
-| sms | `sms-central` | Unavailable |
+| sms | `sms-central` | Outbound SMS |
 | sms | `sms77` | Repaired send path |
-| sms | `smsmode` | Unavailable |
+| sms | `smsmode` | Outbound SMS |
 | sms | `sns` | Repaired send path |
 | sms | `telnyx` | Repaired send path |
-| sms | `termii` | Unavailable |
+| sms | `termii` | Outbound SMS |
 | sms | `twilio` | Repaired send path |
-| sms | `unifonic` | Unavailable |
+| sms | `unifonic` | Outbound SMS |
 | tool | `grafana` | Present; protocol review pending |
 | tool | `opsgenie` | Present; protocol review pending |
 | tool | `pagerduty` | Present; protocol review pending |
@@ -122,7 +123,11 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 
 ## Remaining implementation work
 
-The following native SMS implementations are still blocked: `afro-sms`, `burst-sms`, `clickatell`, `cm-telecom`, `eazy-sms`, `gupshup`, `imedia`, `isend-sms`, `isendpro-sms`, `kannel`, `maqsam`, `mobishastra`, `ring-central`, `ruach-sms`, `sendchamp`, `simpletexting`, `sms-central`, `smsmode`, `termii`, `unifonic`. A custom URL cannot repair their missing authentication/payload/response protocols. They are deliberately unavailable, not verified integrations.
+Three SMS integrations remain blocked.
+
+- `eazy-sms` needs a current product reference and the SMS submission endpoint. The catalog link redirects to another service.
+- `imedia` needs a confirmed vendor host, authentication specification and SMS API contract.
+- `ruach-sms` needs a client ID in addition to the existing credentials and a confirmed submission and response contract. The authentication example alone does not establish those details.
 
 For each unavailable integration, obtain its current account/region API contract, implement authentication and exact request/response schemas, add recorded sanitized success/rejection/throttle fixtures, then remove its entry from `INCOMPLETE_NATIVE_PROVIDERS`. `generic-sms` remains available only for an explicitly configured gateway implementing Convey's generic JSON contract.
 

@@ -53,7 +53,8 @@ const directory = await read('llms/providers.md');
 for (const channel of ['EMAIL', 'SMS']) {
   assert.ok(directory.includes(`\`${channel}\` / \`infobip\``));
 }
-assert.match(directory, /`unifonic` \| Disabled/);
+assert.match(directory, /`unifonic` \| Offline tested/);
+assert.match(directory, /`ruach-sms` \| Disabled/);
 assert.ok(providerResults.some(({ url }) => url === '/docs/integrations/pagerduty'));
 const { providers } = await import('./src/lib/providers.ts');
 for (const p of providers) {
@@ -68,11 +69,17 @@ for (const p of providers) {
   assert.ok(guide.includes(`providerId: "${p.id}"`) && guide.includes(`channel: "${p.channel}"`), file);
   // Only use the required variables from the published snippet. Never contact a vendor.
   const credentials = {};
+  const examples = {
+    KANNEL_GATEWAY_URL: 'https://gateway.test/cgi-bin/sendsms',
+    ISEND_SMS_SENDER_ID: '123',
+    RINGCENTRAL_SERVER_URL: 'https://platform.ringcentral.com',
+    SENDCHAMP_ROUTE_ID: 'dnd',
+  };
   for (const [, key] of guide.matchAll(/^ {2}(\w+): required\("\1"\),$/gm)) {
     credentials[key] =
       key === 'FCM_SERVICE_ACCOUNT_JSON'
         ? JSON.stringify({ client_email: 'local', private_key: 'local', project_id: 'local' })
-        : 'local';
+        : (examples[key] ?? 'local');
   }
   const category = p.group === 'WhatsApp' ? 'chat' : p.group === 'Tools' ? 'tool' : p.group.toLowerCase();
   const folder = p.id === 'msteams' ? 'msTeams' : p.id;

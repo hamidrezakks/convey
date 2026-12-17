@@ -1,32 +1,14 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class UnifonicMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('unifonic') || lower.includes('unifonic');
+  matchesRequest(url: string) {
+    return url === 'https://el.cloud.unifonic.com/rest/SMS/messages';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        success: 'true',
-        message: 'Queued',
-        data: { MessageID: providerMessageId, Status: 'Queued', NumberOfUnits: 1 },
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return Response.json(
+      { success: true, errorCode: 'ER-00', data: { Status: 'Sent', MessageID: id } },
+      { status: 200 },
     );
   }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { MessageID: providerMessageId, Status: 'Delivered', Recipient: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
-  }
 }
-
 export const unifonicMock = new UnifonicMockHandler();

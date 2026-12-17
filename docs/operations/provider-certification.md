@@ -1,6 +1,8 @@
 # Provider certification gates
 
-A catalog entry is not a live delivery certificate. The 20 incomplete native adapters remain unavailable, regardless of credentials, registry overrides, or administrative registration. Seeding creates disabled entries and never overwrites existing credentials. Production sends require an explicit validated price in provider configuration: `pricing: { cost: number, currency: string }`; admin registration's `unitCost` and `baseCurrency` persist this configuration. Estimates are not invoice reconciliation.
+A catalog entry is not a live delivery certificate. The three incomplete native adapters (Eazy SMS, iMedia and Ruach SMS) remain unavailable, regardless of credentials, registry overrides, or administrative registration. Seeding creates disabled entries and never overwrites existing credentials. Production sends require an explicit validated price in provider configuration: `pricing: { cost: number, currency: string }`; admin registration's `unitCost` and `baseCurrency` persist this configuration. Estimates are not invoice reconciliation.
+
+The 17 outbound SMS entries in [the evidence file](provider-certification-evidence.json) support a single international recipient and plain text. Each entry points to its named fixture in [provider-outbound-sms.test.ts](../../apps/server/tests/provider-outbound-sms.test.ts). These tests simulate HTTP and verify that the adapters expose no receipt handler. Kannel, CM.com, iSendPro and SMS Central can acknowledge a submission without returning a vendor message ID. A timeout or malformed acknowledgement leaves acceptance uncertain. Check the vendor console before resubmitting.
 
 To enable an incomplete adapter, submit the implementation with vendor-specific offline contract fixtures covering:
 

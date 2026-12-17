@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { COMPLETE_88_PROVIDER_CATALOG } from '@convey/shared';
+import { COMPLETE_88_PROVIDER_CATALOG, OUTBOUND_SMS_PROVIDERS } from '@convey/shared';
 import { setup } from './provider-setup';
 import { isRequired, providers, type WebsiteProvider } from './src/lib/providers';
 
@@ -32,6 +32,8 @@ function guide(p: WebsiteProvider) {
   ];
   if (disabled) {
     lines.push(
+      setup[p.slug],
+      '',
       `Convey blocks native registration and delivery for ${p.name} pending vendor contract testing. Supplying credentials cannot enable this adapter. Leave these fields unset.`,
       '',
       'For local testing, use the [sandbox](/docs/sandbox). For a native SMS integration, follow the [Twilio setup guide](/docs/integrations/twilio).',
@@ -48,6 +50,12 @@ function guide(p: WebsiteProvider) {
       );
     lines.push(
       setup[p.slug],
+      ...(OUTBOUND_SMS_PROVIDERS.includes(p.id)
+        ? [
+            '',
+            '**Outbound SMS only.** Use one recipient in international format and plain text. Convey checks the gateway response for acceptance. Delivery receipts, media and bulk submission are unsupported.',
+          ]
+        : []),
       '',
       '## Credentials',
       '',
@@ -153,7 +161,12 @@ function guide(p: WebsiteProvider) {
     '[Provider directory](/docs/providers)',
     `[Adapter source](https://github.com/hamidrezakks/convey/tree/main/${path})`,
   ];
-  if (item.docsUrl?.startsWith('https://') && !item.docsUrl.includes('convey.io') && p.slug !== 'infobip-sms')
+  if (
+    !disabled &&
+    item.docsUrl?.startsWith('https://') &&
+    !item.docsUrl.includes('convey.io') &&
+    p.slug !== 'infobip-sms'
+  )
     links.push(`[Vendor documentation](${item.docsUrl})`);
   return [...lines, '', '## References', '', links.join(' · '), ''].join('\n');
 }

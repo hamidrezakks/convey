@@ -1,30 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class ClickatellMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('clickatell') || lower.includes('clickatell');
+  matchesRequest(url: string) {
+    return url === 'https://api.clickatell.com/rest/message';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        messages: [{ apiMessageId: providerMessageId, accepted: true, to: '971501234567', error: null }],
-      }),
-      { status: 202, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { apiMessageId: providerMessageId, status: 'DELIVERED', to: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return Response.json({ data: { message: [{ accepted: true, apiMessageId: id }] } }, { status: 202 });
   }
 }
-
 export const clickatellMock = new ClickatellMockHandler();

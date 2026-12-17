@@ -1,30 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler } from '../../core/provider-module';
 
 export class CmTelecomMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('cm-telecom') || lower.includes('cmtelecom');
+  matchesRequest(url: string) {
+    return url === 'https://gw.messaging.cm.com/v1.0/message';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        messages: [{ id: providerMessageId, status: 'ACCEPTED', to: '+971501234567' }],
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { id: providerMessageId, status: 'DELIVERED', recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse() {
+    return Response.json({ statusCode: 201, details: [{ status: 'Accepted', parts: 1 }] }, { status: 201 });
   }
 }
-
 export const cmTelecomMock = new CmTelecomMockHandler();

@@ -1,6 +1,6 @@
 # Convey Provider Capabilities & Integration Matrix
 
-The catalog contains 88 module entries. Native implementation and verification status vary; 20 incomplete SMS implementations are disabled. See the authoritative [provider audit matrix](provider-porting-matrix.md) before enabling a provider.
+The catalog contains 88 module entries. Native implementation and verification status vary; 3 incomplete SMS implementations are disabled. See the authoritative [provider audit matrix](provider-porting-matrix.md) before enabling a provider.
 
 Modules implement the shared TypeScript adapter interface. Mock fixtures test local behavior only. Webhook ingestion uses the trusted gateway signature contract in [security.md](security.md); native cryptographic verification is not implemented for every vendor.
 
@@ -74,40 +74,40 @@ Modules implement the shared TypeScript adapter interface. Mock fixtures test lo
 | `plivo` | Plivo | REST API | ✅ HMAC-SHA256 | Global / US / India |
 | `sinch` | Sinch SMS | REST API | ✅ Bearer Token | Global |
 | `telnyx` | Telnyx | REST API | ✅ Ed25519 Public Key | Global / North America |
-| `termii` | Termii | REST API | ✅ Secret Token | Africa / Global |
+| `termii` | Termii | Termii v3 Switch SMS | Unsupported | Africa / Global |
 | `bandwidth` | Bandwidth | REST API | ✅ Basic Auth | North America |
 | `cequens` | Cequens | REST API | ✅ Bearer Token | Middle East / North Africa |
 | `infobip` | Infobip SMS | REST API | ✅ HMAC-SHA256 | Global Enterprise |
 | `messagebird` | MessageBird (Bird) | REST API | ✅ HMAC-SHA256 | Global / Europe |
-| `gupshup` | Gupshup | REST API | ✅ Basic Auth | India / LATAM / Global |
+| `gupshup` | Gupshup | Gupshup Enterprise GatewayAPI 1.1 | Unsupported | India / LATAM / Global |
 | `clicksend` | ClickSend | REST API | ✅ Basic Auth | Global / APAC |
-| `clickatell` | Clickatell | REST API | ✅ Token Auth | Global / Africa |
+| `clickatell` | Clickatell | Clickatell REST X-Version 1 | Unsupported | Global / Africa |
 | `sns` | AWS SNS | AWS SDK (`@aws-sdk/client-sns`) | ✅ AWS SigV4 | Global Cloud |
 | `africas-talking`| Africa's Talking | REST API | ✅ API Key | Africa |
-| `afro-sms` | Afro SMS | REST API | ✅ Token Auth | Africa |
+| `afro-sms` | Afro SMS | AfroMessage send API | Unsupported | Africa |
 | `azure-sms` | Azure Communication | Azure REST | ✅ HMAC-SHA256 | Global Enterprise |
 | `brevo-sms` | Brevo SMS | REST API | ✅ API Key | Europe / Global |
 | `bulk-sms` | BulkSMS | REST API | ✅ Basic Auth | Global |
-| `burst-sms` | Burst SMS | REST API | ✅ API Key | Australia / APAC |
-| `cm-telecom` | CM.com | REST API | ✅ Bearer Token | Europe / Global |
-| `eazy-sms` | Eazy SMS | REST API | ✅ API Key | Middle East |
+| `burst-sms` | Burst SMS | Kudosity TransmitSMS send-sms.json | Unsupported | Australia / APAC |
+| `cm-telecom` | CM.com | CM.com Business Messaging v1.0 | Unsupported | Europe / Global |
+| `eazy-sms` | Eazy SMS | Disabled | Unsupported | Middle East |
 | `firetext` | Firetext | REST API | ✅ Token Auth | United Kingdom |
 | `forty-six-elks`| 46elks | REST API | ✅ Basic Auth | Europe / Nordics |
 | `generic-sms` | Generic HTTP SMS | Custom HTTP POST | ✅ HMAC / Secret | Configurable |
-| `imedia` | iMedia | REST API | ✅ API Key | Middle East |
-| `isend-sms` | iSend SMS | REST API | ✅ API Key | Latin America |
-| `isendpro-sms` | iSendPro SMS | REST API | ✅ API Key | France / Europe |
-| `kannel` | Kannel Gateway | HTTP GET/POST | ✅ Basic Auth | Self-hosted SMS Gateway |
-| `maqsam` | Maqsam | REST API | ✅ Token Auth | Middle East |
-| `mobishastra` | MobiShastra | REST API | ✅ Basic Auth | Middle East / India |
-| `ring-central` | RingCentral | REST API | ✅ OAuth 2.0 | North America |
-| `ruach-sms` | Ruach SMS | REST API | ✅ API Key | Africa |
-| `sendchamp` | Sendchamp | REST API | ✅ Bearer Token | Africa |
-| `simpletexting` | SimpleTexting | REST API | ✅ API Key | North America |
-| `sms-central` | SMS Central | REST API | ✅ Basic Auth | Australia |
+| `imedia` | iMedia | Disabled | Unsupported | Middle East |
+| `isend-sms` | iSend SMS | iSendSMS messages v1 | Unsupported | Latin America |
+| `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Unsupported | France / Europe |
+| `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Unsupported | Self-hosted SMS Gateway |
+| `maqsam` | Maqsam | Maqsam SMS v2 | Unsupported | Middle East |
+| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Unsupported | Middle East / India |
+| `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Unsupported | North America |
+| `ruach-sms` | Ruach SMS | Disabled | Unsupported | Africa |
+| `sendchamp` | Sendchamp | Sendchamp SMS v1 | Unsupported | Africa |
+| `simpletexting` | SimpleTexting | SimpleTexting v2 messages | Unsupported | North America |
+| `sms-central` | SMS Central | SMS Central Australia v3.0 | Unsupported | Australia |
 | `sms77` | sms77 | REST API | ✅ Bearer Token | Germany / Europe |
-| `smsmode` | smsmode | REST API | ✅ Access Token | France / Europe |
-| `unifonic` | Unifonic | REST API | ✅ Bearer Token | Middle East |
+| `smsmode` | smsmode | smsmode REST SMS v1 | Unsupported | France / Europe |
+| `unifonic` | Unifonic | Unifonic REST SMS messages | Unsupported | Middle East |
 
 ---
 

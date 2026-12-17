@@ -1,50 +1,18 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { BurstSmsAdapterConfig, BurstSmsApiRequest, BurstSmsApiResponse } from './types';
+import { accepted, basic, object, type Protocol } from '../outbound';
 
-export class BurstSmsTransformer
-  implements ProviderTransformer<BurstSmsAdapterConfig, BurstSmsApiRequest, BurstSmsApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: BurstSmsAdapterConfig): BurstSmsApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
+// Kudosity TransmitSMS send-sms.json
+export const burstSmsTransformer: Protocol = {
+  id: 'burst-sms',
+  required: ['apiKey', 'apiSecret'],
+  request: (c, to, message) => {
+    const body = new FormData();
+    body.set('to', to);
+    body.set('message', message);
     return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
+      url: 'https://api.transmitsms.com/send-sms.json',
+      headers: { Authorization: basic(c.apiKey, c.apiSecret) },
+      body,
     };
-  }
-
-  transformResponse(response: BurstSmsApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `BURST_SMS_ERROR_${statusCode}`,
-        message: response.message || response.error || 'BurstSms SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const burstSmsTransformer = new BurstSmsTransformer();
+  },
+  accept: (r) => (object(r.error).code === 'SUCCESS' && r.recipients === 1 ? accepted(r.message_id) : undefined),
+};

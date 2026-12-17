@@ -1,50 +1,15 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { IsendproSmsAdapterConfig, IsendproSmsApiRequest, IsendproSmsApiResponse } from './types';
+import { json, object, type Protocol, single } from '../outbound';
 
-export class IsendproSmsTransformer
-  implements ProviderTransformer<IsendproSmsAdapterConfig, IsendproSmsApiRequest, IsendproSmsApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: IsendproSmsAdapterConfig): IsendproSmsApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: IsendproSmsApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `ISENDPRO_SMS_ERROR_${statusCode}`,
-        message: response.message || response.error || 'IsendproSms SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const isendproSmsTransformer = new IsendproSmsTransformer();
+// iSendPro REST JSON /cgi-bin/sms
+export const isendproSmsTransformer: Protocol = {
+  id: 'isendpro-sms',
+  required: ['apiKey', 'sender'],
+  request: (c, num, sms) =>
+    json('https://apirest.isendpro.com/cgi-bin/sms', { keyid: c.apiKey, num, sms, emetteur: c.sender }),
+  accept: (r) => {
+    const result = single(object(r.etat).etat);
+    return (result.code === '0' || result.code === 0) && typeof result.tel === 'string' && /^\d+$/.test(result.tel)
+      ? { success: true }
+      : undefined;
+  },
+};

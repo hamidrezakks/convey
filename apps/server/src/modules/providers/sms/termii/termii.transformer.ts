@@ -1,50 +1,17 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { TermiiAdapterConfig, TermiiApiRequest, TermiiApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class TermiiTransformer
-  implements ProviderTransformer<TermiiAdapterConfig, TermiiApiRequest, TermiiApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: TermiiAdapterConfig): TermiiApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: TermiiApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `TERMII_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Termii SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const termiiTransformer = new TermiiTransformer();
+// Termii v3 Switch SMS
+export const termiiTransformer: Protocol = {
+  id: 'termii',
+  required: ['apiKey', 'senderId'],
+  request: (c, to, sms) =>
+    json('https://v3.api.termii.com/api/sms/send', {
+      to,
+      from: c.senderId,
+      sms,
+      type: 'plain',
+      channel: 'generic',
+      api_key: c.apiKey,
+    }),
+  accept: (r) => (r.code === 'ok' ? accepted(r.message_id) : undefined),
+};

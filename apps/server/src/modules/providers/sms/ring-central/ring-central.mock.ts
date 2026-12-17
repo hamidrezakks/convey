@@ -1,34 +1,12 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class RingCentralMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('ring-central') || lower.includes('ringcentral');
+  matchesRequest(url: string) {
+    return url.startsWith('https://platform.ringcentral.com/restapi/');
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        id: providerMessageId,
-        uri: `https://platform.ringcentral.com/restapi/v1.0/account/~/extension/~/message-store/${providerMessageId}`,
-        type: 'SMS',
-        creationTime: new Date().toISOString(),
-        messageStatus: 'Outbound',
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { id: providerMessageId, messageStatus: 'Delivered', recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id, url }: ProviderMockResponseParams) {
+    if (url.endsWith('/oauth/token')) return Response.json({ access_token: 'mock-access-token' });
+    return Response.json({ id, messageStatus: 'Queued' }, { status: 200 });
   }
 }
-
 export const ringCentralMock = new RingCentralMockHandler();

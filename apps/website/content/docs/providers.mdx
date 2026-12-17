@@ -11,7 +11,7 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 Convey separates provider integration boundaries from delivery readiness so teams can configure encrypted credentials and route messages safely without accidentally enabling unverified transports.
 
 <Callout type="info" title="Adapter readiness gates (Pre-release)">
-  Resend and Twilio hold focused offline contract suites. Twenty incomplete native adapters remain gated off in code—credentials, registry overrides, or admin registration cannot enable them until vendor-specific contract evidence is recorded. A catalog entry never implies live delivery, latency, or vendor feature parity.
+  Offline tests cover Resend, Twilio and 17 outbound SMS adapters. Eazy SMS, iMedia and Ruach SMS remain disabled pending vendor API details. Verify delivery with your own account before routing production traffic.
 </Callout>
 
 ## Provider directory
@@ -51,42 +51,42 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 | --- | --- | --- | --- |
 | [46elks Nordic Telephony](/docs/integrations/forty-six-elks) | `SMS` / `forty-six-elks` | Unverified | API Username, API Password, Sender Name |
 | [Africa's Talking SMS](/docs/integrations/africas-talking) | `SMS` / `africas-talking` | Unverified | Username, API Key |
-| [Afro SMS](/docs/integrations/afro-sms) | `SMS` / `afro-sms` | Disabled | API Token, Sender ID |
+| [Afro SMS](/docs/integrations/afro-sms) | `SMS` / `afro-sms` | Offline tested | API Token, Sender ID |
 | [Amazon Simple Notification Service (SNS SMS)](/docs/integrations/sns) | `SMS` / `sns` | Unverified | AWS Region, AWS Access Key ID, AWS Secret Access Key |
 | [Azure Communication Services SMS](/docs/integrations/azure-sms) | `SMS` / `azure-sms` | Unverified | Connection String, Purchased Toll-Free Number |
 | [Bandwidth Voice & SMS](/docs/integrations/bandwidth) | `SMS` / `bandwidth` | Unverified | Account ID, API Username, API Password, Application ID, From Number |
 | [Brevo SMS (Sendinblue)](/docs/integrations/brevo-sms) | `SMS` / `brevo-sms` | Unverified | API Key, Sender Name |
 | [BulkSMS Gateway](/docs/integrations/bulk-sms) | `SMS` / `bulk-sms` | Unverified | Token ID, Token Secret |
-| [Burst SMS](/docs/integrations/burst-sms) | `SMS` / `burst-sms` | Disabled | API Key, API Secret |
+| [Burst SMS](/docs/integrations/burst-sms) | `SMS` / `burst-sms` | Offline tested | API Key, API Secret |
 | [Cequens SMS Gateway](/docs/integrations/cequens) | `SMS` / `cequens` | Unverified | API Key, Sender Name |
-| [Clickatell REST API](/docs/integrations/clickatell) | `SMS` / `clickatell` | Disabled | REST API Key |
+| [Clickatell REST API](/docs/integrations/clickatell) | `SMS` / `clickatell` | Offline tested | REST API Key |
 | [ClickSend SMS](/docs/integrations/clicksend) | `SMS` / `clicksend` | Unverified | Username, API Key, From Sender ID |
-| [CM.com Mobile Messaging](/docs/integrations/cm-telecom) | `SMS` / `cm-telecom` | Disabled | Product Token, Sender Name / Number |
+| [CM.com Mobile Messaging](/docs/integrations/cm-telecom) | `SMS` / `cm-telecom` | Offline tested | Product Token, Sender Name / Number |
 | [Eazy SMS MENA](/docs/integrations/eazy-sms) | `SMS` / `eazy-sms` | Disabled | API Key, Sender ID |
 | [Firetext UK SMS](/docs/integrations/firetext) | `SMS` / `firetext` | Unverified | API Key, From Name |
 | [Generic HTTP SMS Gateway](/docs/integrations/generic-sms) | `SMS` / `generic-sms` | Unverified | Gateway Endpoint URL, Auth Token / Header, Default Sender ID |
-| [Gupshup Enterprise Messaging](/docs/integrations/gupshup) | `SMS` / `gupshup` | Disabled | User ID, Password, Mask / Sender Name |
+| [Gupshup Enterprise Messaging](/docs/integrations/gupshup) | `SMS` / `gupshup` | Offline tested | User ID, Password, Mask / Sender Name |
 | [iMedia SMS](/docs/integrations/imedia) | `SMS` / `imedia` | Disabled | Username, Password, Sender ID |
 | [Infobip SMS](/docs/integrations/infobip-sms) | `SMS` / `infobip` | Unverified | API key, Base URL |
-| [iSend SMS](/docs/integrations/isend-sms) | `SMS` / `isend-sms` | Disabled | API Key, Sender ID |
-| [iSendPro Telecom France](/docs/integrations/isendpro-sms) | `SMS` / `isendpro-sms` | Disabled | API Key, Sender ID |
-| [Kannel Open-Source WAP/SMS Gateway](/docs/integrations/kannel) | `SMS` / `kannel` | Disabled | Kannel CGI URL, Kannel Username, Kannel Password, Sender Number / Shortcode |
-| [Maqsam Cloud Telephony](/docs/integrations/maqsam) | `SMS` / `maqsam` | Disabled | Access Key ID, Access Secret, Sender ID |
+| [iSend SMS](/docs/integrations/isend-sms) | `SMS` / `isend-sms` | Offline tested | API Key, Sender record ID |
+| [iSendPro Telecom France](/docs/integrations/isendpro-sms) | `SMS` / `isendpro-sms` | Offline tested | API Key, Sender ID |
+| [Kannel Open-Source WAP/SMS Gateway](/docs/integrations/kannel) | `SMS` / `kannel` | Offline tested | Kannel CGI URL, Kannel Username, Kannel Password, Sender Number / Shortcode |
+| [Maqsam Cloud Telephony](/docs/integrations/maqsam) | `SMS` / `maqsam` | Offline tested | Access Key ID, Access Secret, Sender ID |
 | [MessageBird (Bird)](/docs/integrations/messagebird) | `SMS` / `messagebird` | Unverified | Access Key, Originator / Sender |
-| [MobiShastra Technologies](/docs/integrations/mobishastra) | `SMS` / `mobishastra` | Disabled | Username, Password, Sender ID |
+| [MobiShastra Technologies](/docs/integrations/mobishastra) | `SMS` / `mobishastra` | Offline tested | Username, Password, Sender ID |
 | [Plivo SMS Platform](/docs/integrations/plivo) | `SMS` / `plivo` | Unverified | Auth ID, Auth Token, From Number |
-| [RingCentral Cloud Messaging](/docs/integrations/ring-central) | `SMS` / `ring-central` | Disabled | Client ID, Client Secret, Server URL, JWT Auth Token, From Number |
+| [RingCentral Cloud Messaging](/docs/integrations/ring-central) | `SMS` / `ring-central` | Offline tested | Client ID, Client Secret, Server URL, JWT Auth Token, From Number |
 | [Ruach SMS](/docs/integrations/ruach-sms) | `SMS` / `ruach-sms` | Disabled | API Key, Sender ID |
-| [Sendchamp Messaging](/docs/integrations/sendchamp) | `SMS` / `sendchamp` | Disabled | Public Key, Route ID (dnd/non_dnd), Sender Name |
-| [SimpleTexting Business SMS](/docs/integrations/simpletexting) | `SMS` / `simpletexting` | Disabled | API Key, From Number |
+| [Sendchamp Messaging](/docs/integrations/sendchamp) | `SMS` / `sendchamp` | Offline tested | Public Key, Route ID (dnd/non_dnd), Sender Name |
+| [SimpleTexting Business SMS](/docs/integrations/simpletexting) | `SMS` / `simpletexting` | Offline tested | API Key, From Number |
 | [Sinch Global SMS](/docs/integrations/sinch) | `SMS` / `sinch` | Unverified | Service Plan ID, API Token, From Number / Originator |
-| [SMS Central Australia](/docs/integrations/sms-central) | `SMS` / `sms-central` | Disabled | Username, Password, From Originator |
+| [SMS Central Australia](/docs/integrations/sms-central) | `SMS` / `sms-central` | Offline tested | Username, Password, From Originator |
 | [sms77.io Telecom Germany](/docs/integrations/sms77) | `SMS` / `sms77` | Unverified | API Key, From Sender ID |
-| [smsmode Telecom France](/docs/integrations/smsmode) | `SMS` / `smsmode` | Disabled | Access Token, Sender ID |
+| [smsmode Telecom France](/docs/integrations/smsmode) | `SMS` / `smsmode` | Offline tested | Access Token, Sender ID |
 | [Telnyx Wireless & SMS](/docs/integrations/telnyx) | `SMS` / `telnyx` | Unverified | API v2 Key, From Number |
-| [Termii Messaging Platform](/docs/integrations/termii) | `SMS` / `termii` | Disabled | API Key, Sender ID |
+| [Termii Messaging Platform](/docs/integrations/termii) | `SMS` / `termii` | Offline tested | API Key, Sender ID |
 | [Twilio SMS & Messaging](/docs/integrations/twilio) | `SMS` / `twilio` | Offline tested | Account SID, Auth Token, From Phone Number / Messaging SID |
-| [Unifonic Communications Platform](/docs/integrations/unifonic) | `SMS` / `unifonic` | Disabled | App SID, Sender ID |
+| [Unifonic Communications Platform](/docs/integrations/unifonic) | `SMS` / `unifonic` | Offline tested | App SID, Sender ID |
 | [Vonage (formerly Nexmo)](/docs/integrations/nexmo) | `SMS` / `nexmo` | Unverified | API Key, API Secret, Sender ID / From Number |
 
 ### WhatsApp (3)
@@ -143,7 +143,7 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 Keep three kinds of information separate:
 
 - **Adapter declarations:** Implemented request/response transformers and declared capability flags.
-- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The initial focused qualification covers Resend and Twilio, with broader transport suites retained.
+- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The additional 17 SMS integrations support single-recipient text submission only. Their tests confirm that inbound receipts are disabled.
 - **Live certification:** Designated vendor accounts and approved recipients, observed delivery receipts, and pricing reconciled against vendor records. Mock fixtures do not satisfy this stage.
 
 The [capability matrix](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-capability-matrix.md) and [porting audit](https://github.com/hamidrezakks/convey/blob/main/docs/provider-porting-matrix.md) record declarations and implementation gaps. The [certification gates](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-certification.md) define what evidence is needed. `provider-certification-evidence.json` tracks vendor-specific evidence for removing an adapter from the unavailable cohort; generic adapter-shape tests do not meet that gate.

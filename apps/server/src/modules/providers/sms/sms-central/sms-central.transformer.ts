@@ -1,50 +1,17 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { SmsCentralAdapterConfig, SmsCentralApiRequest, SmsCentralApiResponse } from './types';
+import { form, type Protocol } from '../outbound';
 
-export class SmsCentralTransformer
-  implements ProviderTransformer<SmsCentralAdapterConfig, SmsCentralApiRequest, SmsCentralApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: SmsCentralAdapterConfig): SmsCentralApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: SmsCentralApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `SMS_CENTRAL_ERROR_${statusCode}`,
-        message: response.message || response.error || 'SmsCentral SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const smsCentralTransformer = new SmsCentralTransformer();
+// SMS Central Australia v3.0
+export const smsCentralTransformer: Protocol = {
+  id: 'sms-central',
+  required: ['username', 'password', 'from'],
+  request: (c, to, text) =>
+    form('https://my.smscentral.com.au/api/v3.0', {
+      USERNAME: c.username,
+      PASSWORD: c.password,
+      ACTION: 'send',
+      ORIGINATOR: c.from,
+      RECIPIENT: to,
+      MESSAGE_TEXT: text,
+    }),
+  accept: (_r, status, raw) => (status === 200 && raw === '0' ? { success: true } : undefined),
+};

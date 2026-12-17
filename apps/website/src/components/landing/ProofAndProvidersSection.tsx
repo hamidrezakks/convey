@@ -167,8 +167,8 @@ export function ProofAndProvidersSection({ providers }: { providers: WebsiteProv
                 {providers.length} provider integrations
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600">
-                Resend and Twilio have passed offline contract tests.{' '}
-                {providers.filter((p) => p.status === 'Disabled').length} SMS adapters are disabled. Verify live
+                {providers.filter((p) => p.status === 'Offline tested').length} adapters have passed offline contract
+                tests. {providers.filter((p) => p.status === 'Disabled').length} SMS adapters are disabled. Verify live
                 delivery with your own account before production use.
               </p>
             </div>

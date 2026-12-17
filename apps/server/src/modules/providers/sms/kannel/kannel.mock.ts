@@ -1,32 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler } from '../../core/provider-module';
 
 export class KannelMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('kannel') || lower.includes('kannel');
+  matchesRequest(url: string) {
+    return new URL(url).pathname.endsWith('/sendsms');
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        status: '0',
-        messageId: providerMessageId,
-        description: 'Accepted for delivery',
-      }),
-      { status: 202, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { messageId: providerMessageId, status: 'DELIVERED', recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse() {
+    return new Response('0: Accepted for delivery', { status: 202 });
   }
 }
-
 export const kannelMock = new KannelMockHandler();

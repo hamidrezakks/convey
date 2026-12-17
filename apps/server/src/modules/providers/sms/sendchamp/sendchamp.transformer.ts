@@ -1,50 +1,15 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { SendchampAdapterConfig, SendchampApiRequest, SendchampApiResponse } from './types';
+import { accepted, json, object, type Protocol } from '../outbound';
 
-export class SendchampTransformer
-  implements ProviderTransformer<SendchampAdapterConfig, SendchampApiRequest, SendchampApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: SendchampAdapterConfig): SendchampApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: SendchampApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `SENDCHAMP_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Sendchamp SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const sendchampTransformer = new SendchampTransformer();
+// Sendchamp SMS v1
+export const sendchampTransformer: Protocol = {
+  id: 'sendchamp',
+  required: ['publicKey', 'routeId', 'senderName'],
+  validate: (c) => ['non_dnd', 'dnd', 'international'].includes(c.routeId),
+  request: (c, to, message) =>
+    json(
+      'https://api.sendchamp.com/api/v1/sms/send',
+      { to: [to], message, sender_name: c.senderName, route: c.routeId },
+      { Authorization: `Bearer ${c.publicKey}`, Accept: 'application/json' },
+    ),
+  accept: (r) => (r.status === 'success' ? accepted(object(r.data).business_id) : undefined),
+};

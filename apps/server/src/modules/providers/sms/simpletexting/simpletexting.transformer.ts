@@ -1,50 +1,17 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { SimpletextingAdapterConfig, SimpletextingApiRequest, SimpletextingApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class SimpletextingTransformer
-  implements ProviderTransformer<SimpletextingAdapterConfig, SimpletextingApiRequest, SimpletextingApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: SimpletextingAdapterConfig): SimpletextingApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: SimpletextingApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `SIMPLETEXTING_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Simpletexting SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const simpletextingTransformer = new SimpletextingTransformer();
+// SimpleTexting v2 messages
+export const simpletextingTransformer: Protocol = {
+  id: 'simpletexting',
+  required: ['apiKey', 'from'],
+  request: (c, to, text) =>
+    json(
+      'https://api-app2.simpletexting.com/v2/api/messages',
+      { contactPhone: `+${to}`, accountPhone: c.from, mode: 'SINGLE_SMS_STRICTLY', text },
+      { Authorization: `Bearer ${c.apiKey}` },
+    ),
+  accept: (r) =>
+    r.error || r.errors || ['FAILED', 'REJECTED', 'ERROR'].includes(String(r.status).toUpperCase())
+      ? undefined
+      : accepted(r.id),
+};

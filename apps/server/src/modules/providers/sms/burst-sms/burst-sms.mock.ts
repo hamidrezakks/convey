@@ -1,32 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class BurstSmsMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('burst-sms') || lower.includes('burstsms');
+  matchesRequest(url: string) {
+    return url === 'https://api.transmitsms.com/send-sms.json';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        status: 'OK',
-        message_id: providerMessageId,
-        cost: 0.05,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { message_id: providerMessageId, status: 'DELIVERED', recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return Response.json({ message_id: id, recipients: 1, error: { code: 'SUCCESS' } }, { status: 200 });
   }
 }
-
 export const burstSmsMock = new BurstSmsMockHandler();

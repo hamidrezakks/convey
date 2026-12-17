@@ -1,4 +1,9 @@
-import { Channel, COMPLETE_88_PROVIDER_CATALOG, isNativeProviderIncomplete } from '@convey/shared';
+import {
+  Channel,
+  COMPLETE_88_PROVIDER_CATALOG,
+  isNativeProviderIncomplete,
+  OUTBOUND_SMS_PROVIDERS,
+} from '@convey/shared';
 
 const groups = {
   [Channel.EMAIL]: 'Email',
@@ -33,7 +38,7 @@ export const providers = entries
     group: groups[entry.channel],
     status: isNativeProviderIncomplete(entry.id)
       ? 'Disabled'
-      : ['resend', 'twilio'].includes(entry.id)
+      : ['resend', 'twilio'].includes(entry.id) || OUTBOUND_SMS_PROVIDERS.includes(entry.id)
         ? 'Offline tested'
         : 'Unverified',
   }))

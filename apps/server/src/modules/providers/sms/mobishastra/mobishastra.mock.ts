@@ -1,32 +1,14 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler } from '../../core/provider-module';
 
 export class MobishastraMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('mobishastra') || lower.includes('mobishastra');
+  matchesRequest(url: string) {
+    return url === 'https://mshastra.com/sendsms_api_json.aspx';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
+  buildResponse() {
     return new Response(
-      JSON.stringify({
-        status: 'OK',
-        message_id: providerMessageId,
-        count: 1,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
+      '<response><message><msg_id>12345</msg_id><number>12025550123</number><str_response>Send Successful</str_response></message></response>',
+      { status: 200 },
     );
   }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { message_id: providerMessageId, status: 'DELIVERED', mobile: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
-  }
 }
-
 export const mobishastraMock = new MobishastraMockHandler();

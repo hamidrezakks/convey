@@ -335,7 +335,7 @@ Performance benchmarks (`bun run test:server:performance`) must never run agains
 ## Pre-Release Status & Security Posture
 
 - **Pre-release schema policy:** Convey has not shipped `v1.0.0`. Schema updates edit canonical `CREATE` definitions directly; recreate disposable stores after baseline or queue-format changes ([schema policy](docs/operations/schema-baseline.md)). Backward compatibility starts at the first published release ([release management](docs/RELEASE_MANAGEMENT.md)).
-- **Qualification scope:** Current hardening verification targets a single regional deployment with mock providers and focused offline contract suites (`Resend`, `Twilio`); 20 incomplete native adapters remain intentionally disabled until vendor-certified. See [verification results](docs/operations/hardening-verification.md) before production rollout.
+- **Qualification scope:** Current hardening verification targets a single regional deployment with mock providers and offline contracts for Resend, Twilio and 17 outbound SMS integrations. Eazy SMS, iMedia and Ruach SMS remain disabled. See [verification results](docs/operations/hardening-verification.md) before production rollout.
 - **Fail-closed webhooks:** Providers without native verifiers require a trusted ingress gateway signing exact request bytes with Convey's timestamped HMAC protocol; do not point unsigned vendor callbacks at the hardened API ([security contract](docs/security.md)).
 
 ### Operational References

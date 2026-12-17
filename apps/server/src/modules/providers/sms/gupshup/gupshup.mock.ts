@@ -1,31 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class GupshupMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('gupshup') || lower.includes('gupshup');
+  matchesRequest(url: string) {
+    return url === 'https://enterprise.smsgupshup.com/GatewayAPI/rest';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        status: 'submitted',
-        response: { id: providerMessageId, status: 'SUBMITTED' },
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { id: providerMessageId, status: 'DELIVERED', mobile: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return new Response(`success | 12025550123 | ${id}`, { status: 200 });
   }
 }
-
 export const gupshupMock = new GupshupMockHandler();

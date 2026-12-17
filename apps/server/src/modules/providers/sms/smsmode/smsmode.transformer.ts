@@ -1,50 +1,17 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { SmsmodeAdapterConfig, SmsmodeApiRequest, SmsmodeApiResponse } from './types';
+import { accepted, json, object, type Protocol } from '../outbound';
 
-export class SmsmodeTransformer
-  implements ProviderTransformer<SmsmodeAdapterConfig, SmsmodeApiRequest, SmsmodeApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: SmsmodeAdapterConfig): SmsmodeApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: SmsmodeApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `SMSMODE_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Smsmode SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const smsmodeTransformer = new SmsmodeTransformer();
+// smsmode REST SMS v1
+export const smsmodeTransformer: Protocol = {
+  id: 'smsmode',
+  required: ['accessToken', 'from'],
+  request: (c, to, text) =>
+    json(
+      'https://rest.smsmode.com/sms/v1/messages',
+      { recipient: { to }, from: c.from, body: { text } },
+      { 'X-Api-Key': c.accessToken, Accept: 'application/json' },
+    ),
+  accept: (r, status) =>
+    status === 201 && ['ENROUTE', 'SCHEDULED'].includes(String(object(r.status).value))
+      ? accepted(r.messageId)
+      : undefined,
+};

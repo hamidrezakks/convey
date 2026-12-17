@@ -1,50 +1,20 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { MobishastraAdapterConfig, MobishastraApiRequest, MobishastraApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class MobishastraTransformer
-  implements ProviderTransformer<MobishastraAdapterConfig, MobishastraApiRequest, MobishastraApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: MobishastraAdapterConfig): MobishastraApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: MobishastraApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `MOBISHASTRA_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Mobishastra SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const mobishastraTransformer = new MobishastraTransformer();
+// MobiShastra sendsms_api_json
+export const mobishastraTransformer: Protocol = {
+  id: 'mobishastra',
+  required: ['username', 'password', 'senderId'],
+  request: (c, number, text) => {
+    const unicode = Buffer.byteLength(text) !== text.length;
+    const msg = unicode ? Buffer.from(text, 'utf16le').swap16().toString('hex') : text;
+    return json('https://mshastra.com/sendsms_api_json.aspx', [
+      { user: c.username, pwd: c.password, number, msg, sender: c.senderId, language: unicode ? 'Unicode' : 'English' },
+    ]);
+  },
+  accept: (_r, _status, raw) =>
+    accepted(
+      /^(?:<\?xml[^>]*>\s*)?<response>\s*<message>\s*<msg_id>\s*(\d+)\s*<\/msg_id>\s*<number>\s*\d+\s*<\/number>\s*<str_response>\s*Send Successful\s*<\/str_response>\s*<\/message>\s*<\/response>$/.exec(
+        raw,
+      )?.[1],
+    ),
+};

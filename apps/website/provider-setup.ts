@@ -1,5 +1,45 @@
 // Steps specific to each enabled adapter. The generator adds the credential table and request.
 export const setup: Record<string, string> = {
+  'afro-sms':
+    'Use an AfroMessage bearer token and a verified sender name on the default short code. The sender field is the name, not the identifier UUID.',
+  'burst-sms':
+    'Pair the Burst SMS (Kudosity) API key and secret for HTTP Basic authentication. Set a default sender on the account before using the TransmitSMS endpoint.',
+  clickatell:
+    'Use a Clickatell REST integration that issues a bearer authorization token for the X-Version 1 message endpoint. A Platform API key for a different endpoint will not work.',
+  'cm-telecom':
+    'Copy the Gateway product token from CM.com and choose a permitted originator. The adapter restricts the message to the SMS channel.',
+  gupshup:
+    'Use the Enterprise SMS account user ID, password and preconfigured sender mask. Check the sender and template requirements for your destination before sending.',
+  'isend-sms':
+    'Use the API token from www.isendsms.com and the numeric record ID of a single sender. This endpoint returns a campaign ID. Convey submits one recipient per campaign and disables recurrence.',
+  'isendpro-sms':
+    'Supply the iSendPro keyid and approved emetteur. Use the REST JSON account for single messages. The adapter checks the individual destination code even on HTTP 200.',
+  kannel:
+    'Expose your trusted smsbox sendsms endpoint behind HTTPS and configure a dedicated sendsms-user. Supply the full URL ending in /sendsms without credentials or query parameters. Forward the X-Kannel headers to smsbox.',
+  maqsam:
+    'Use an SMS-enabled Maqsam account. Pair the access key ID with its secret and copy the approved sender name. The v2 SMS endpoint uses HTTP Basic authentication.',
+  mobishastra:
+    'Select an account on the mshastra.com JSON gateway and copy the registered sender ID. Provide plain text. Convey encodes non-ASCII content as hexadecimal Unicode for this endpoint.',
+  'ring-central':
+    'Create a JWT-enabled app with SMS permission. Authorize the sending extension, use a number assigned to it and set the server URL to https://platform.ringcentral.com without a trailing slash. Convey exchanges the JWT before submission.',
+  sendchamp:
+    'Generate a Sendchamp public API key, approve your sender name and choose dnd, non_dnd or international for the route. Match the route to your recipient country.',
+  simpletexting:
+    'Use a SimpleTexting v2 bearer token and an account phone number enabled for outbound SMS. The request uses single SMS mode, so keep the text within one segment.',
+  'sms-central':
+    'Create credentials for the Australian SMS Central gateway. Use shared for the shared number pool or supply an originator assigned to the account.',
+  smsmode:
+    'Create a REST SMS channel key and select an approved sender. Put the raw key in SMSMODE_ACCESS_TOKEN. Convey supplies the X-Api-Key header.',
+  termii:
+    'Check that your Termii dashboard uses the v3.api.termii.com base URL and enable an approved sender ID on the generic route. Use the account API key for the Switch SMS endpoint.',
+  unifonic:
+    'Create an SMS application and copy its AppSid. Select a sender ID approved for that application and the target country. Supply the exact registered name.',
+  'eazy-sms':
+    'The listed Eazy documentation redirects to another service. Confirm the SMS product, API host and authentication method with the account owner before configuring credentials.',
+  imedia:
+    'The catalog does not identify a verifiable SMS endpoint. A current iMedia API reference and sample success and rejection responses are needed.',
+  'ruach-sms':
+    'The published authentication example also requires a client ID. The planned fields below are incomplete. Confirm the active SMS host, submission path and acknowledgement format with Ruach.',
   ses: 'Choose the SES region where your sender identity is verified. Grant the sending identity ses:SendEmail and use its access key pair. Check recipient restrictions if the account is still in the SES sandbox.',
   sendgrid:
     'Authenticate the sending domain or verify a sender. Create an API key with Mail Send access. Keep the event verification key separate from the key used to send.',

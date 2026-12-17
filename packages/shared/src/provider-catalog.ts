@@ -1207,7 +1207,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     category: 'sms',
     description: 'Leading conversational messaging platform across India, LATAM, and emerging global markets.',
     websiteUrl: 'https://gupshup.io',
-    docsUrl: 'https://www.gupshup.io/developer/docs',
+    docsUrl: 'https://docs.gupshup.io/docs/send-message-to-single-number',
     defaultPriority: 3,
     defaultWeight: 80,
     requiredEnvVars: [
@@ -1520,7 +1520,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     category: 'sms',
     description: 'High-speed transactional SMS delivery platform popular across Australia, New Zealand, and APAC.',
     websiteUrl: 'https://burstsms.com',
-    docsUrl: 'https://developer.burstsms.com',
+    docsUrl: 'https://developers.kudosity.com/docs/step-3-make-an-api-request',
     defaultPriority: 4,
     defaultWeight: 75,
     requiredEnvVars: [
@@ -1550,7 +1550,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     category: 'sms',
     description: 'Tier-1 European mobile telecommunications gateway with direct carrier routes and GDPR compliance.',
     websiteUrl: 'https://cm.com',
-    docsUrl: 'https://docs.cm.com/messaging/docs',
+    docsUrl: 'https://developers.cm.com/messaging/reference/messages_sendmessage',
     defaultPriority: 3,
     defaultWeight: 80,
     requiredEnvVars: [
@@ -1761,9 +1761,9 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     displayName: 'iSend SMS',
     channel: Channel.SMS,
     category: 'sms',
-    description: 'Latin American SMS platform with direct telco interconnects and high delivery guarantee.',
+    description: 'Single-recipient campaigns through the iSendSMS v1 API.',
     websiteUrl: 'https://isendsms.com',
-    docsUrl: 'https://isendsms.com/api',
+    docsUrl: 'https://www.isendsms.com/docs/api',
     defaultPriority: 4,
     defaultWeight: 70,
     requiredEnvVars: [
@@ -1777,14 +1777,14 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
       },
       {
         key: 'ISEND_SMS_SENDER_ID',
-        label: 'Sender ID',
-        placeholder: 'CONVEY',
+        label: 'Sender record ID',
+        placeholder: '123',
         isSecret: false,
-        description: 'Approved sender ID',
+        description: 'Numeric ID from the sender list',
         required: true,
       },
     ],
-    defaultCredentials: { ISEND_SMS_API_KEY: 'isend_key_123', ISEND_SMS_SENDER_ID: 'CONVEY' },
+    defaultCredentials: { ISEND_SMS_API_KEY: 'isend_key_123', ISEND_SMS_SENDER_ID: '123' },
   },
   {
     id: 'isendpro-sms',
@@ -1830,9 +1830,9 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
       {
         key: 'KANNEL_GATEWAY_URL',
         label: 'Kannel CGI URL',
-        placeholder: 'http://kannel.internal:13013/cgi-bin/sendsms',
+        placeholder: 'https://kannel.internal/cgi-bin/sendsms',
         isSecret: false,
-        description: 'Kannel sendsms HTTP CGI endpoint',
+        description: 'Trusted HTTPS sendsms endpoint',
         required: true,
       },
       {
@@ -1861,7 +1861,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
       },
     ],
     defaultCredentials: {
-      KANNEL_GATEWAY_URL: 'http://kannel.local:13013/cgi-bin/sendsms',
+      KANNEL_GATEWAY_URL: 'https://kannel.local/cgi-bin/sendsms',
       KANNEL_USERNAME: 'kannel_usr',
       KANNEL_PASSWORD: 'kannel_pwd',
       KANNEL_FROM: 'CONVEY',
@@ -1874,7 +1874,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     category: 'sms',
     description: 'MENA regional communications suite with direct Arabic SMS routes and telecom compliance.',
     websiteUrl: 'https://maqsam.com',
-    docsUrl: 'https://developer.maqsam.com',
+    docsUrl: 'https://maqsam.com/apis',
     defaultPriority: 3,
     defaultWeight: 80,
     requiredEnvVars: [
@@ -2194,7 +2194,7 @@ export const COMPLETE_88_PROVIDER_CATALOG: FullProviderCatalogItem[] = [
     category: 'sms',
     description: 'French telecommunications operator providing GDPR-compliant SMS and OTP delivery across Europe.',
     websiteUrl: 'https://smsmode.com',
-    docsUrl: 'https://www.smsmode.com/en/sms-api',
+    docsUrl: 'https://developers.smsmode.com/sms/v1',
     defaultPriority: 4,
     defaultWeight: 75,
     requiredEnvVars: [

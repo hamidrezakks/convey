@@ -9,13 +9,6 @@ export const burstSmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  webhook: adapter.parseWebhook
-    ? {
-        parsePayload(payload: unknown) {
-          return adapter.parseWebhook ? adapter.parseWebhook(payload) : [];
-        },
-      }
-    : undefined,
   mock: burstSmsMock,
 };
 

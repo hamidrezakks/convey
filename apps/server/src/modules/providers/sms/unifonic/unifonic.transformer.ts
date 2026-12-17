@@ -1,50 +1,21 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { UnifonicAdapterConfig, UnifonicApiRequest, UnifonicApiResponse } from './types';
+import { accepted, form, object, type Protocol } from '../outbound';
 
-export class UnifonicTransformer
-  implements ProviderTransformer<UnifonicAdapterConfig, UnifonicApiRequest, UnifonicApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: UnifonicAdapterConfig): UnifonicApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: UnifonicApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `UNIFONIC_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Unifonic SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const unifonicTransformer = new UnifonicTransformer();
+// Unifonic REST SMS messages
+export const unifonicTransformer: Protocol = {
+  id: 'unifonic',
+  required: ['appSid', 'senderId'],
+  request: (c, to, text) =>
+    form(
+      'https://el.cloud.unifonic.com/rest/SMS/messages',
+      { AppSid: c.appSid, SenderID: c.senderId, Recipient: to, Body: text, responseType: 'JSON', async: 'false' },
+      { Accept: 'application/json' },
+    ),
+  accept: (r) => {
+    const data = object(r.data);
+    return (r.success === true || r.success === 'true') &&
+      (!r.errorCode || r.errorCode === 'ER-00') &&
+      ['Queued', 'Sent'].includes(String(data.Status))
+      ? accepted(data.MessageID)
+      : undefined;
+  },
+};

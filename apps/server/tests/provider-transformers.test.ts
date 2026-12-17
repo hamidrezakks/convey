@@ -752,6 +752,11 @@ describe('Global to Provider Transformers & Lifecycle Standard', () => {
         expect(mod?.mock).toBeDefined();
         expect(typeof mod?.mock?.matchesRequest).toBe('function');
         expect(typeof mod?.mock?.buildResponse).toBe('function');
+        if (!adapter.capabilities.supportsDeliveryReceipts && !mod?.mock?.buildWebhookPayload) {
+          expect(mod?.webhook).toBeUndefined();
+          expect(adapter.parseWebhook).toBeUndefined();
+          continue;
+        }
         expect(typeof mod?.mock?.buildWebhookPayload).toBe('function');
 
         // Test webhook payload generator for this SMS provider

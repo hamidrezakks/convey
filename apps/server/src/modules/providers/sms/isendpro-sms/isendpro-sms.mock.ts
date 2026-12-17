@@ -1,30 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler } from '../../core/provider-module';
 
 export class IsendproSmsMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('isendpro-sms') || lower.includes('isendprosms');
+  matchesRequest(url: string) {
+    return url === 'https://apirest.isendpro.com/cgi-bin/sms';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        state: { response: [{ messageId: providerMessageId, status: 0, to: '+971501234567' }] },
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { messageId: providerMessageId, status: 'DELIVERED', to: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse() {
+    return Response.json({ etat: { etat: [{ code: '0', tel: '12025550123' }] } }, { status: 200 });
   }
 }
-
 export const isendproSmsMock = new IsendproSmsMockHandler();

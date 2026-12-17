@@ -1,50 +1,19 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { GupshupAdapterConfig, GupshupApiRequest, GupshupApiResponse } from './types';
+import { accepted, form, type Protocol } from '../outbound';
 
-export class GupshupTransformer
-  implements ProviderTransformer<GupshupAdapterConfig, GupshupApiRequest, GupshupApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: GupshupAdapterConfig): GupshupApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: GupshupApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `GUPSHUP_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Gupshup SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const gupshupTransformer = new GupshupTransformer();
+// Gupshup Enterprise GatewayAPI 1.1
+export const gupshupTransformer: Protocol = {
+  id: 'gupshup',
+  required: ['userId', 'password', 'mask'],
+  request: (c, to, text) =>
+    form('https://enterprise.smsgupshup.com/GatewayAPI/rest', {
+      method: 'sendMessage',
+      v: '1.1',
+      userid: c.userId,
+      password: c.password,
+      send_to: to,
+      mask: c.mask,
+      msg_type: Buffer.byteLength(text) !== text.length ? 'Unicode_Text' : 'text',
+      msg: text,
+    }),
+  accept: (_r, _status, raw) => accepted(/^success[ \t]*\|[ \t]*\d+[ \t]*\|[ \t]*([\w-]+)$/i.exec(raw)?.[1]),
+};

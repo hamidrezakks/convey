@@ -1,50 +1,17 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { ClickatellAdapterConfig, ClickatellApiRequest, ClickatellApiResponse } from './types';
+import { accepted, json, object, type Protocol, single } from '../outbound';
 
-export class ClickatellTransformer
-  implements ProviderTransformer<ClickatellAdapterConfig, ClickatellApiRequest, ClickatellApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: ClickatellAdapterConfig): ClickatellApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: ClickatellApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `CLICKATELL_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Clickatell SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const clickatellTransformer = new ClickatellTransformer();
+// Clickatell REST X-Version 1
+export const clickatellTransformer: Protocol = {
+  id: 'clickatell',
+  required: ['apiKey'],
+  request: (c, to, text) =>
+    json(
+      'https://api.clickatell.com/rest/message',
+      { text, to: [to] },
+      { Authorization: `Bearer ${c.apiKey}`, 'X-Version': '1', Accept: 'application/json' },
+    ),
+  accept: (r, status) => {
+    const result = single(object(r.data).message);
+    return status === 202 && result.accepted === true ? accepted(result.apiMessageId) : undefined;
+  },
+};

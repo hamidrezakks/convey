@@ -1,6 +1,6 @@
 # Convey Comprehensive Provider Reference & Integration Manual
 
-The catalog contains **88 module entries** across five channels. **20 incomplete SMS integrations are disabled.** Consult the [provider audit matrix](provider-porting-matrix.md) for implementation status and remaining verification; the entries below are configuration references, not certification.
+The catalog contains **88 module entries** across five channels. **3 incomplete SMS integrations are disabled.** Consult the [provider audit matrix](provider-porting-matrix.md) for implementation status and remaining verification; the entries below are configuration references, not certification.
 - 📧 **Email Channel** (20 Module Entries)
 - 📱 **SMS Channel** (39 Module Entries)
 - 🔔 **Push Notifications Channel** (8 Module Entries)
@@ -335,9 +335,9 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: Ed25519 Public Key Signature
 
 ### 4.6 `termii` — Termii
-- **Protocol**: Termii REST API
-- **Environment Variables**: `TERMII_API_KEY`, `TERMII_FROM_NAME`
-- **Webhook Verification**: Secret Token
+- **Protocol** Termii v3 Switch SMS
+- **Configuration** `TERMII_API_KEY`, `TERMII_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.7 `bandwidth` — Bandwidth SMS
 - **Protocol**: Bandwidth v2 REST API
@@ -355,9 +355,9 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: HMAC-SHA256 (`MessageBird-Signature`)
 
 ### 4.10 `gupshup` — Gupshup Enterprise SMS
-- **Protocol**: Gupshup Enterprise REST API
-- **Environment Variables**: `GUPSHUP_USER_ID`, `GUPSHUP_PASSWORD`, `GUPSHUP_FROM_NAME`
-- **Webhook Verification**: Basic Auth
+- **Protocol** Gupshup Enterprise GatewayAPI 1.1
+- **Configuration** `GUPSHUP_USER_ID`, `GUPSHUP_PASSWORD`, `GUPSHUP_MASK`
+- **Delivery receipts** Unsupported
 
 ### 4.11 `clicksend` — ClickSend SMS
 - **Protocol**: ClickSend v3 REST API
@@ -365,9 +365,9 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: Basic Auth
 
 ### 4.12 `clickatell` — Clickatell REST API
-- **Protocol**: Clickatell REST API
-- **Environment Variables**: `CLICKATELL_API_KEY`, `CLICKATELL_FROM`
-- **Webhook Verification**: Token Auth
+- **Protocol** Clickatell REST X-Version 1
+- **Configuration** `CLICKATELL_API_KEY`
+- **Delivery receipts** Unsupported
 
 ### 4.13 `sns` — Amazon Simple Notification Service (SNS SMS)
 - **Protocol**: AWS SDK v3 (`@aws-sdk/client-sns`)
@@ -380,9 +380,9 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: API Key Header
 
 ### 4.15 `afro-sms` — Afro SMS
-- **Protocol**: Afro SMS REST API
-- **Environment Variables**: `AFRO_SMS_API_KEY`, `AFRO_SMS_SENDER_ID`
-- **Webhook Verification**: Token Auth
+- **Protocol** AfroMessage send API
+- **Configuration** `AFROSMS_API_KEY`, `AFROSMS_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.16 `azure-sms` — Azure Communication Services SMS
 - **Protocol**: Azure REST API / SDK
@@ -400,19 +400,19 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: Basic Auth
 
 ### 4.19 `burst-sms` — Burst SMS
-- **Protocol**: Burst SMS REST API
-- **Environment Variables**: `BURST_SMS_API_KEY`, `BURST_SMS_API_SECRET`, `BURST_SMS_FROM`
-- **Webhook Verification**: API Key
+- **Protocol** Kudosity TransmitSMS send-sms.json
+- **Configuration** `BURST_SMS_API_KEY`, `BURST_SMS_API_SECRET`
+- **Delivery receipts** Unsupported
 
 ### 4.20 `cm-telecom` — CM.com
-- **Protocol**: CM.com Messaging Gateway REST API
-- **Environment Variables**: `CM_TELECOM_API_KEY`, `CM_TELECOM_FROM`
-- **Webhook Verification**: Bearer Token
+- **Protocol** CM.com Business Messaging v1.0
+- **Configuration** `CM_TELECOM_PRODUCT_TOKEN`, `CM_TELECOM_FROM`
+- **Delivery receipts** Unsupported
 
 ### 4.21 `eazy-sms` — Eazy SMS
-- **Protocol**: Eazy SMS REST API
-- **Environment Variables**: `EAZY_SMS_API_KEY`, `EAZY_SMS_SENDER_ID`
-- **Webhook Verification**: API Key
+- **Protocol** Disabled
+- **Configuration** `EAZYSMS_API_KEY`, `EAZYSMS_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.22 `firetext` — Firetext UK SMS
 - **Protocol**: Firetext REST API
@@ -430,59 +430,59 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: HMAC / Secret
 
 ### 4.25 `imedia` — iMedia SMS
-- **Protocol**: iMedia Middle East REST API
-- **Environment Variables**: `IMEDIA_USER_NAME`, `IMEDIA_PASSWORD`, `IMEDIA_SENDER_ID`
-- **Webhook Verification**: API Key / Token
+- **Protocol** Disabled
+- **Configuration** `IMEDIA_USER_NAME`, `IMEDIA_PASSWORD`, `IMEDIA_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.26 `isend-sms` — iSend SMS
-- **Protocol**: iSend SMS REST API
-- **Environment Variables**: `ISEND_SMS_API_KEY`, `ISEND_SMS_SENDER`
-- **Webhook Verification**: API Key
+- **Protocol** iSendSMS messages v1
+- **Configuration** `ISEND_SMS_API_KEY`, `ISEND_SMS_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.27 `isendpro-sms` — iSendPro SMS
-- **Protocol**: iSendPro France REST API
-- **Environment Variables**: `ISENDPRO_API_KEY`, `ISENDPRO_SENDER`
-- **Webhook Verification**: API Key
+- **Protocol** iSendPro REST JSON /cgi-bin/sms
+- **Configuration** `ISENDPRO_API_KEY`, `ISENDPRO_SENDER`
+- **Delivery receipts** Unsupported
 
 ### 4.28 `kannel` — Kannel SMS Gateway
-- **Protocol**: Kannel Bearerbox HTTP Gateway
-- **Environment Variables**: `KANNEL_HOST`, `KANNEL_PORT`, `KANNEL_USERNAME`, `KANNEL_PASSWORD`, `KANNEL_SENDER_ID`
-- **Webhook Verification**: HTTP Basic Auth
+- **Protocol** Kannel 1.4 sendsms HTTP POST
+- **Configuration** `KANNEL_GATEWAY_URL`, `KANNEL_USERNAME`, `KANNEL_PASSWORD`, `KANNEL_FROM`
+- **Delivery receipts** Unsupported
 
 ### 4.29 `maqsam` — Maqsam SMS
-- **Protocol**: Maqsam Cloud Telephony REST API
-- **Environment Variables**: `MAQSAM_ACCESS_KEY`, `MAQSAM_ACCESS_SECRET`, `MAQSAM_FROM_NUMBER`
-- **Webhook Verification**: Token Auth
+- **Protocol** Maqsam SMS v2
+- **Configuration** `MAQSAM_ACCESS_KEY_ID`, `MAQSAM_ACCESS_SECRET`, `MAQSAM_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.30 `mobishastra` — MobiShastra SMS
-- **Protocol**: MobiShastra Enterprise REST API
-- **Environment Variables**: `MOBISHASTRA_USER`, `MOBISHASTRA_PASSWORD`, `MOBISHASTRA_SENDER_ID`
-- **Webhook Verification**: Basic Auth
+- **Protocol** MobiShastra sendsms_api_json
+- **Configuration** `MOBISHASTRA_USERNAME`, `MOBISHASTRA_PASSWORD`, `MOBISHASTRA_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.31 `ring-central` — RingCentral SMS
-- **Protocol**: RingCentral REST API
-- **Environment Variables**: `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT`, `RINGCENTRAL_FROM`
-- **Webhook Verification**: OAuth 2.0
+- **Protocol** RingCentral JWT OAuth and REST v1.0 SMS
+- **Configuration** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_SERVER_URL`, `RINGCENTRAL_JWT_TOKEN`, `RINGCENTRAL_FROM_NUMBER`
+- **Delivery receipts** Unsupported
 
 ### 4.32 `ruach-sms` — Ruach SMS
-- **Protocol**: Ruach SMS Gateway REST API
-- **Environment Variables**: `RUACH_SMS_API_KEY`, `RUACH_SMS_SENDER_ID`
-- **Webhook Verification**: API Key
+- **Protocol** Disabled
+- **Configuration** `RUACH_SMS_API_KEY`, `RUACH_SMS_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.33 `sendchamp` — Sendchamp SMS
-- **Protocol**: Sendchamp REST API
-- **Environment Variables**: `SENDCHAMP_PUBLIC_KEY`, `SENDCHAMP_FROM_NAME`
-- **Webhook Verification**: Bearer Token
+- **Protocol** Sendchamp SMS v1
+- **Configuration** `SENDCHAMP_PUBLIC_KEY`, `SENDCHAMP_ROUTE_ID`, `SENDCHAMP_SENDER_NAME`
+- **Delivery receipts** Unsupported
 
 ### 4.34 `simpletexting` — SimpleTexting SMS
-- **Protocol**: SimpleTexting REST API v2
-- **Environment Variables**: `SIMPLETEXTING_API_KEY`, `SIMPLETEXTING_FROM`
-- **Webhook Verification**: API Key
+- **Protocol** SimpleTexting v2 messages
+- **Configuration** `SIMPLETEXTING_API_KEY`, `SIMPLETEXTING_FROM_NUMBER`
+- **Delivery receipts** Unsupported
 
 ### 4.35 `sms-central` — SMS Central Australia
-- **Protocol**: SMS Central REST API
-- **Environment Variables**: `SMS_CENTRAL_USERNAME`, `SMS_CENTRAL_PASSWORD`, `SMS_CENTRAL_FROM`
-- **Webhook Verification**: Basic Auth
+- **Protocol** SMS Central Australia v3.0
+- **Configuration** `SMSCENTRAL_USERNAME`, `SMSCENTRAL_PASSWORD`, `SMSCENTRAL_FROM`
+- **Delivery receipts** Unsupported
 
 ### 4.36 `sms77` — sms77.io
 - **Protocol**: sms77 REST API
@@ -490,14 +490,14 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: Bearer Token
 
 ### 4.37 `smsmode` — smsmode France
-- **Protocol**: smsmode REST API
-- **Environment Variables**: `SMSMODE_API_KEY`, `SMSMODE_FROM`
-- **Webhook Verification**: Access Token
+- **Protocol** smsmode REST SMS v1
+- **Configuration** `SMSMODE_ACCESS_TOKEN`, `SMSMODE_FROM`
+- **Delivery receipts** Unsupported
 
 ### 4.38 `unifonic` — Unifonic SMS
-- **Protocol**: Unifonic Messaging REST API
-- **Environment Variables**: `UNIFONIC_APP_SID`, `UNIFONIC_FROM_NAME`
-- **Webhook Verification**: Bearer Token
+- **Protocol** Unifonic REST SMS messages
+- **Configuration** `UNIFONIC_APP_SID`, `UNIFONIC_SENDER_ID`
+- **Delivery receipts** Unsupported
 
 ### 4.39 `infobip` (SMS) — Infobip SMS
 - **Protocol**: Infobip Omnichannel REST API
