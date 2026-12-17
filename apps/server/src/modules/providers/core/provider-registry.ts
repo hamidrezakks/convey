@@ -31,7 +31,7 @@ export interface ReconfigureResult {
   generation?: number;
 }
 
-class ProviderRegistryStore {
+export class ProviderRegistryStore {
   private registry = new Map<string, GenericProviderAdapter>();
   private moduleRegistry = new Map<string, GenericProviderModule>();
   private manifestRegistry = new Map<string, ProviderManifest>();

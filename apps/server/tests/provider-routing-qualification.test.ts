@@ -1,12 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
 import { Channel } from '../src/modules/messaging/messaging.types';
-import { ProviderRegistry } from '../src/modules/providers/core/provider-registry';
+import { ProviderRegistry, ProviderRegistryStore } from '../src/modules/providers/core/provider-registry';
 import { SmartProviderRouter } from '../src/modules/providers/core/smart-router';
 
 test('routing retains validated database configuration for adapters without lifecycle hooks', async () => {
   const id = `mock-route-${crypto.randomUUID()}`;
-  let enabled = true;
-  ProviderRegistry.registerModule({
+  const registry = new ProviderRegistryStore();
+  registry.registerModule({
     id,
     channel: Channel.SMS,
     capabilities: {
@@ -28,24 +28,18 @@ test('routing retains validated database configuration for adapters without life
         supportsTemplates: false,
         supportsMedia: false,
       },
-      hasSetup: (config) => enabled && config?.apiKey === 'mock',
+      hasSetup: (config) => config?.apiKey === 'mock',
       send: async () => ({ success: true, providerMessageId: 'mock' }),
       transformRequest: (options) => options,
       transformResponse: () => ({ success: true, providerMessageId: 'mock' }),
     },
   });
-  try {
-    await ProviderRegistry.initializeProvider(id, { apiKey: 'mock' }, Channel.SMS);
-    expect(ProviderRegistry.getConfiguredAdaptersByChannel(Channel.SMS).some((adapter) => adapter.id === id)).toBe(
-      true,
-    );
-    expect(ProviderRegistry.getConfiguredAdaptersByChannel(Channel.SMS, {}).some((adapter) => adapter.id === id)).toBe(
-      false,
-    );
-    expect(ProviderRegistry.hasSetup(id, {}, Channel.SMS)).toBe(false);
-  } finally {
-    enabled = false;
-  }
+
+  await registry.initializeProvider(id, { apiKey: 'mock' }, Channel.SMS);
+  expect(registry.getConfiguredAdaptersByChannel(Channel.SMS).some((adapter) => adapter.id === id)).toBe(true);
+  expect(registry.getConfiguredAdaptersByChannel(Channel.SMS, {}).some((adapter) => adapter.id === id)).toBe(false);
+  expect(registry.hasSetup(id, {}, Channel.SMS)).toBe(false);
+  expect(ProviderRegistry.getModuleByChannel(Channel.SMS, id)).toBeUndefined();
 });
 test('an empty SMS routing pool never falls back to an email provider', () => {
   const configured = spyOn(ProviderRegistry, 'getConfiguredAdaptersByChannel').mockReturnValue([]);
