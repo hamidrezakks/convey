@@ -457,7 +457,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.30 `mobishastra` — MobiShastra SMS
 - **Protocol** MobiShastra sendsms_api_json
 - **Configuration** `MOBISHASTRA_USERNAME`, `MOBISHASTRA_PASSWORD`, `MOBISHASTRA_SENDER_ID`
-- **Delivery receipts** [Account-mapped SMS callback](https://convey.kks.sh/docs/webhooks/#direct-sms-callbacks) or [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
+- **Delivery receipts** [Direct SMS webhook](https://convey.kks.sh/docs/webhooks/#direct-sms-callbacks) or [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.31 `ring-central` — RingCentral SMS
 - **Protocol** RingCentral JWT OAuth and REST v1.0 SMS

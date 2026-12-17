@@ -9,12 +9,20 @@ function labels(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v.trim().length > 0);
 }
 
-// These two providers do not publish a common delivery report schema.
-// Configure paths and terminal values only from confirmed account reports.
+// Callback fields and status codes from hekimapro/mobishastra (models.go and client.go).
+// https://github.com/hekimapro/mobishastra/tree/8a8f948291a1b5df440a9ab8f484878dfe5f81f5
+const mobiShastraReport: Mapping = {
+  id: 'message_id',
+  status: 'dlr_status',
+  delivered: ['delivrd', 'delivered'],
+  failed: ['undeliv', 'undelivered', 'expired', 'failed'],
+};
+
 export function receiptMapping(providerId: string): Mapping | undefined {
   if (providerId !== 'maqsam' && providerId !== 'mobishastra') return;
   const raw = process.env[`CONVEY_SMS_RECEIPT_MAP_${providerId.toUpperCase()}`];
-  if (!raw) return;
+  // An explicitly set but invalid mapping must never fall back to another format.
+  if (raw === undefined) return providerId === 'mobishastra' ? mobiShastraReport : undefined;
   try {
     const { id, status, delivered, failed } = object(JSON.parse(raw));
     if (!path(id) || !path(status) || id === status || !labels(delivered) || !labels(failed)) return;

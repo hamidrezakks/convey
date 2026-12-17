@@ -200,11 +200,11 @@ Configure upstream vendors to call `POST /v1/webhooks/:provider`. WhatsApp statu
 
 ## Direct SMS callbacks
 
-Sendchamp has a built-in parser for its [SMS webhook](https://sendchamp.readme.io/reference/webhook). Maqsam and MobiShastra can post directly if your account supports delivery reports in JSON or URL-encoded form. Their public guides do not specify the delivery fields, so you must configure those from actual account documentation or redacted callback samples.
+Sendchamp has a built-in parser for its [SMS webhook](https://sendchamp.readme.io/reference/webhook). The [MobiShastra parser](/docs/integrations/mobishastra) supports `message_id` and `dlr_status` by default. Maqsam requires an account-specific mapping. Direct callbacks support JSON or URL-encoded form data.
 
 1. Generate a separate 32-byte random token per provider with `openssl rand -hex 32`. Store the 64 lowercase hex characters in the server variable named in the provider guide. Never reuse a signing secret.
 2. Set the vendor callback to the HTTPS status URL in the guide, replacing `TOKEN` with the secret. The vendor must preserve the query string on POST. Anyone with the URL can submit reports for that provider. Redact query strings from access logs and monitoring. Rotate exposed tokens. Use the signed gateway below when you require request signing, timestamp checks or additional source authentication.
-3. For Maqsam and MobiShastra, set the mapping on the server before enabling direct callbacks. Use a dedicated final report feed. Do not map acceptance, queued, sent or partial delivery to success. Leave the token unset if your account offers only dashboard reports.
+3. For Maqsam, set the mapping on the server before enabling direct callbacks. For MobiShastra, set a mapping only to override the default format. Use a dedicated final report feed. Do not map acceptance, queued, sent or partial delivery to success. Leave the token unset if your account offers only dashboard reports.
 
 For example, suppose a verified report contains `{"report":{"key":"00123","code":10}}`. If your provider confirms that 10 means delivered and 40 means failed, use the following JSON as the value of `CONVEY_SMS_RECEIPT_MAP_MAQSAM` or `CONVEY_SMS_RECEIPT_MAP_MOBISHASTRA`. These example fields and codes are illustrative. Replace them with the values from your account.
 
@@ -212,7 +212,7 @@ For example, suppose a verified report contains `{"report":{"key":"00123","code"
 {"id":"report.key","status":"report.code","delivered":["10"],"failed":["40"]}
 ```
 
-Use dot-separated JSON paths or flat form keys. Status comparisons ignore case. Preserve the original send ID as a string. Missing, malformed or overlapping mappings disable direct authentication. Unknown statuses do not change the message. Verify one delivered and one failed message against your account records before enabling production traffic.
+Use dot-separated JSON paths or flat form keys. Status comparisons ignore case. Preserve the original send ID as a string. Malformed or overlapping mappings disable direct authentication. To restore the MobiShastra default, remove its mapping variable entirely. Unknown statuses do not change the message. Verify one delivered and one failed message against your account records before enabling production traffic.
 
 ## Signed SMS receipts
 

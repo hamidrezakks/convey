@@ -26,6 +26,7 @@ const fixtures: Record<string, (failed: boolean) => unknown> = {
     messageStatus: f ? 'DeliveryFailed' : 'Delivered',
   }),
   'ruach-sms': (f) => ({ messageId: id, status: f ? 'EXPIRED' : 'DELIVRD' }),
+  mobishastra: (f) => ({ message_id: id, dlr_status: f ? 'UNDELIV' : 'DELIVRD', dlr_time: '2026-12-17T10:31:00Z' }),
   sendchamp: (f) => ({ service: 'sms', sms_uid: 'uid', reference: id, status: f ? 'failed' : 'delivered' }),
   simpletexting: (f) => ({ type: f ? 'NON_DELIVERED_REPORT' : 'DELIVERY_REPORT', values: { messageId: id } }),
   'sms-central': (f) => ({ REFERENCE: id, RESULT: f ? '503' : '1' }),
@@ -78,7 +79,7 @@ for (const providerId of OUTBOUND_SMS_PROVIDERS) {
   test(`${providerId} maps terminal receipts and isolates the provider and attempt`, () => {
     expect(mod.capabilities.supportsDeliveryReceipts).toBe(true);
     const fixture = fixtures[providerId];
-    if (!fixture) expect(['maqsam', 'mobishastra']).toContain(providerId);
+    if (!fixture) expect(providerId).toBe('maqsam');
     for (const status of ['delivered', 'failed'] as const) {
       const mock = mod.mock?.buildWebhookPayload?.({
         eventType: status,
@@ -188,3 +189,40 @@ for (const provider of ['maqsam', 'mobishastra']) {
     }
   });
 }
+
+test('MobiShastra uses the send ID and exact DLR codes unless the account overrides the format', () => {
+  const adapter = ProviderRegistry.getModule('mobishastra')?.adapter;
+  const key = 'CONVEY_SMS_RECEIPT_MAP_MOBISHASTRA';
+  const previous = process.env[key];
+  try {
+    delete process.env[key];
+    const ack = [{ msg_id: '001234', number: '12025550123', response: 'send success' }];
+    const send = adapter?.transformResponse?.(ack, 200, JSON.stringify(ack));
+    const receipt = { message_id: '001234', dlr_status: 'DELIVRD' };
+    expect(adapter?.parseWebhook?.(receipt)?.[0]).toMatchObject({
+      providerMessageId: send?.providerMessageId,
+      normalizedStatus: 'delivered',
+    });
+    for (const dlr_status of ['UNDELIV', 'undelivered', 'EXPIRED', 'failed'])
+      expect(adapter?.parseWebhook?.({ ...receipt, dlr_status })?.[0].normalizedStatus).toBe(NormalizedStatus.FAILED);
+    for (const dlr_status of ['DLR_NOT_RECV', 'sent', 'pending', 'UNKNOWN', 'not delivered'])
+      expect(adapter?.parseWebhook?.({ ...receipt, dlr_status })).toEqual([]);
+    expect(
+      adapter?.parseWebhook?.([
+        ...ack,
+        { msg_id: '001234', dlr_status: 'DELIVRD' },
+        { message_id: '001234', status: 'delivered' },
+      ]),
+    ).toEqual([]);
+    process.env[key] = 'invalid';
+    expect(adapter?.parseWebhook?.(receipt)).toEqual([]);
+    process.env[key] = JSON.stringify({ id: 'message_id', status: 'dlr_status', delivered: ['OK'], failed: ['ERROR'] });
+    expect(adapter?.parseWebhook?.(receipt)).toEqual([]);
+    expect(adapter?.parseWebhook?.({ ...receipt, dlr_status: 'OK' })?.[0].normalizedStatus).toBe(
+      NormalizedStatus.DELIVERED,
+    );
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});

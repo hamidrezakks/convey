@@ -164,7 +164,7 @@ test('direct provider callbacks require separate credentials and never persist r
         ? { service: 'sms', sms_uid: id, reference: id, status: 'delivered', message: 'private' }
         : { tracking: id, result: 'OK', message: 'private' };
     const raw = form
-      ? new URLSearchParams({ tracking: id, result: 'OK', message: 'private' }).toString()
+      ? new URLSearchParams({ message_id: id, dlr_status: 'DELIVRD', mobileno: 'private' }).toString()
       : JSON.stringify(report);
     const ingest = (body: string, credential: string, extra: Record<string, string> = {}) => {
       const headers = { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', ...extra };
@@ -179,8 +179,8 @@ test('direct provider callbacks require separate credentials and never persist r
       delete process.env[key];
       expect((await ingest(raw, token)).status).toBe(WebhookStatus.UNAUTHORIZED);
       process.env[key] = token;
-      if (provider !== 'sendchamp') {
-        delete process.env[map];
+      delete process.env[map];
+      if (provider === 'maqsam') {
         expect((await ingest(raw, token)).status).toBe(WebhookStatus.UNAUTHORIZED);
         process.env[map] = JSON.stringify({ id: 'tracking', status: 'result', delivered: ['OK'], failed: ['ERROR'] });
       }

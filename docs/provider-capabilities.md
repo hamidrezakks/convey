@@ -99,7 +99,7 @@ Modules implement the shared TypeScript adapter interface. Mock fixtures test lo
 | `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Signed SMS gateway | France / Europe |
 | `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Signed SMS gateway | Self-hosted SMS Gateway |
 | `maqsam` | Maqsam | Maqsam SMS v2 | Account-mapped SMS callback or signed gateway | Middle East |
-| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Account-mapped SMS callback or signed gateway | Middle East / India |
+| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Direct SMS webhook or signed gateway | Middle East / India |
 | `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Signed SMS gateway | North America |
 | `ruach-sms` | Ruach SMS | Ruach Notify SendSMS v2 | Signed SMS gateway | Nigeria |
 | `sendchamp` | Sendchamp | Sendchamp SMS v1 | Direct SMS webhook or signed gateway | Africa |
