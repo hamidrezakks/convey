@@ -17,6 +17,8 @@ import {
   WebhookStatus,
 } from '../messaging/messaging.types';
 import { ProviderRegistry } from '../providers/core/provider-registry';
+import { verifyDirectSmsCallback } from '../providers/sms/direct-receipts';
+import { parseSmsReceipts } from '../providers/sms/receipts';
 import { verifyIngressSignature } from './signature';
 
 export const WEBHOOK_DEDUPLICATION_TTL_SECONDS = 86_400; // 24 hours
@@ -118,7 +120,8 @@ export const WebhooksService = {
     const mod = ProviderRegistry.getModule(providerId);
     const rawString = typeof payload === 'string' ? payload : JSON.stringify(payload);
 
-    const isVerified = await verifyWebhookSignature(mod, req, rawString);
+    const direct = flowType === WebhookFlowType.STATUS && !!mod && !!req && verifyDirectSmsCallback(providerId, req);
+    const isVerified = direct || (await verifyWebhookSignature(mod, req, rawString));
     if (!isVerified) {
       return { status: WebhookStatus.UNAUTHORIZED };
     }
@@ -134,13 +137,14 @@ export const WebhooksService = {
     const smsReceipt = OUTBOUND_SMS_PROVIDERS.includes(providerId);
     if (smsReceipt) {
       // Drop recipient data, message text and authentication headers before durable storage.
-      parsedPayload =
-        mod?.webhook?.parsePayload?.(parsedPayload).map(({ providerMessageId, normalizedStatus }) => ({
+      parsedPayload = parseSmsReceipts(providerId, parsedPayload, !direct).map(
+        ({ providerMessageId, normalizedStatus }) => ({
           type: 'sms.delivery',
           providerId,
           providerMessageId,
           status: normalizedStatus,
-        })) ?? [];
+        }),
+      );
     }
     // SQL outbox is the durable acknowledgement boundary, including Redis outages.
     const inserted = await db

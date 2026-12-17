@@ -198,12 +198,28 @@ Return a `2xx` response after accepting the event. The dispatcher uses a 10-seco
 
 Configure upstream vendors to call `POST /v1/webhooks/:provider`. WhatsApp status and incoming endpoints also exist at `/v1/webhooks/:provider/status` and `/v1/webhooks/:provider/incoming`, with GET verification routes for supported handshakes. Provider-specific signatures, secrets, and supported events depend on the adapter. The customer `X-Convey-Signature` scheme does not verify vendor requests; check the [capability matrix](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-capability-matrix.md) for evidence.
 
+## Direct SMS callbacks
+
+Sendchamp has a built-in parser for its [SMS webhook](https://sendchamp.readme.io/reference/webhook). Maqsam and MobiShastra can post directly if your account supports delivery reports in JSON or URL-encoded form. Their public guides do not specify the delivery fields, so you must configure those from actual account documentation or redacted callback samples.
+
+1. Generate a separate 32-byte random token per provider with `openssl rand -hex 32`. Store the 64 lowercase hex characters in the server variable named in the provider guide. Never reuse a signing secret.
+2. Set the vendor callback to the HTTPS status URL in the guide, replacing `TOKEN` with the secret. The vendor must preserve the query string on POST. Anyone with the URL can submit reports for that provider. Redact query strings from access logs and monitoring. Rotate exposed tokens. Use the signed gateway below when you require request signing, timestamp checks or additional source authentication.
+3. For Maqsam and MobiShastra, set the mapping on the server before enabling direct callbacks. Use a dedicated final report feed. Do not map acceptance, queued, sent or partial delivery to success. Leave the token unset if your account offers only dashboard reports.
+
+For example, suppose a verified report contains `{"report":{"key":"00123","code":10}}`. If your provider confirms that 10 means delivered and 40 means failed, use the following JSON as the value of `CONVEY_SMS_RECEIPT_MAP_MAQSAM` or `CONVEY_SMS_RECEIPT_MAP_MOBISHASTRA`. These example fields and codes are illustrative. Replace them with the values from your account.
+
+```json
+{"id":"report.key","status":"report.code","delivered":["10"],"failed":["40"]}
+```
+
+Use dot-separated JSON paths or flat form keys. Status comparisons ignore case. Preserve the original send ID as a string. Missing, malformed or overlapping mappings disable direct authentication. Unknown statuses do not change the message. Verify one delivered and one failed message against your account records before enabling production traffic.
+
 ## Signed SMS receipts
 
 For the adapters that link here, use a trusted gateway. Share a unique secret per provider between that gateway and the Convey server. Use the provider ID in uppercase with underscores, for example `CONVEY_WEBHOOK_SECRET_SMS_CENTRAL`. The global secret and unsigned development option do not apply.
 
 1. Authenticate the vendor and sending account before signing anything. Bind the provider to a trusted route. Never sign arbitrary public input. If accounts reuse IDs, keep them in separate deployments.
-2. Forward only the fields in the provider guide. Convert authenticated GET parameters to JSON, preserve IDs as strings and aggregate multipart delivery before reporting success. Maqsam, MobiShastra and Sendchamp require translation because their public callback schemas could not be verified. The following envelope works across all 20 adapters.
+2. Forward only the fields in the provider guide. Convert authenticated GET parameters to JSON, preserve IDs as strings and aggregate multipart delivery before reporting success. For Sendchamp, Maqsam and MobiShastra, you can also use [direct callbacks](#direct-sms-callbacks) when supported by the account. The following envelope works across all 20 adapters.
 3. Sign the Unix timestamp in seconds, a dot and the exact request body with HMAC-SHA256. Convey allows five minutes of clock drift. Retry transient errors with a fresh signature and the same body.
 
 ```ts

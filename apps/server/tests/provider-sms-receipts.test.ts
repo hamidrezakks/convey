@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { OUTBOUND_SMS_PROVIDERS } from '@convey/shared';
 import { ProviderRegistry } from '../src/modules/providers/core/provider-registry';
+import { NormalizedStatus } from '../src/modules/providers/core/provider-types';
 
 const id = '12345';
 const fixtures: Record<string, (failed: boolean) => unknown> = {
@@ -25,6 +26,7 @@ const fixtures: Record<string, (failed: boolean) => unknown> = {
     messageStatus: f ? 'DeliveryFailed' : 'Delivered',
   }),
   'ruach-sms': (f) => ({ messageId: id, status: f ? 'EXPIRED' : 'DELIVRD' }),
+  sendchamp: (f) => ({ service: 'sms', sms_uid: 'uid', reference: id, status: f ? 'failed' : 'delivered' }),
   simpletexting: (f) => ({ type: f ? 'NON_DELIVERED_REPORT' : 'DELIVERY_REPORT', values: { messageId: id } }),
   'sms-central': (f) => ({ REFERENCE: id, RESULT: f ? '503' : '1' }),
   smsmode: (f) => ({ messageId: id, status: { value: f ? 'UNDELIVERABLE' : 'DELIVERED' } }),
@@ -76,7 +78,7 @@ for (const providerId of OUTBOUND_SMS_PROVIDERS) {
   test(`${providerId} maps terminal receipts and isolates the provider and attempt`, () => {
     expect(mod.capabilities.supportsDeliveryReceipts).toBe(true);
     const fixture = fixtures[providerId];
-    if (!fixture) expect(['maqsam', 'mobishastra', 'sendchamp']).toContain(providerId);
+    if (!fixture) expect(['maqsam', 'mobishastra']).toContain(providerId);
     for (const status of ['delivered', 'failed'] as const) {
       const mock = mod.mock?.buildWebhookPayload?.({
         eventType: status,
@@ -120,3 +122,69 @@ test('network acceptance, partial, ambiguous and inbound results are ignored', (
   }))
     expect(ProviderRegistry.getModule(provider)?.adapter.parseWebhook?.(payload)).toEqual([]);
 });
+
+test('Sendchamp matches the documented send reference and ignores other services and intermediate states', () => {
+  const adapter = ProviderRegistry.getModule('sendchamp')?.adapter;
+  const reference = 'MN-SMS-ad51fcd1-8257-4fc5-b6df-11cf2ddcdfac';
+  const response = {
+    code: 200,
+    status: 'success',
+    data: { id: 'uid', reference, status: 'processing', business_id: 'shared' },
+  };
+  const send = adapter?.transformResponse?.(response, 200);
+  expect(send?.providerMessageId).toBe(reference);
+  const report = { service: 'sms', sms_uid: 'uid', reference, status: 'delivered' };
+  expect(adapter?.parseWebhook?.(report)?.[0].providerMessageId).toBe(send?.providerMessageId);
+  expect(adapter?.parseWebhook?.({ ...report, reference: undefined })?.[0].providerMessageId).toBe('uid');
+  for (const status of ['expired', 'rejected', 'low funds', 'FAILED'])
+    expect(adapter?.parseWebhook?.({ ...report, status })?.[0].normalizedStatus).toBe(NormalizedStatus.FAILED);
+  for (const status of ['success', 'pending', 'processing', 'sent', 'unknown'])
+    expect(adapter?.parseWebhook?.({ ...report, status })).toEqual([]);
+  expect(adapter?.parseWebhook?.({ ...report, service: 'voice' })).toEqual([]);
+  expect(adapter?.parseWebhook?.({ ...report, sms_uid: undefined })).toEqual([]);
+  expect(
+    adapter?.transformResponse?.({ ...response, data: { business_id: 'shared' } }, 200)?.providerMessageId,
+  ).toBeUndefined();
+  expect(
+    adapter?.transformResponse?.({ ...response, data: { ...response.data, status: 'rejected' } }, 200)?.success,
+  ).toBe(false);
+});
+
+test('MobiShastra retains the single JSON acknowledgement ID and rejects ambiguous responses', () => {
+  const adapter = ProviderRegistry.getModule('mobishastra')?.adapter;
+  const record = { msg_id: '001234', number: '12025550123', response: 'send success' };
+  const result = (body: unknown) => adapter?.transformResponse?.(body, 200, JSON.stringify(body));
+  expect(result([record])?.providerMessageId).toBe(record.msg_id);
+  expect(result([record, record])?.success).toBe(false);
+  expect(result([{ ...record, response: 'failed' }])?.success).toBe(false);
+  expect(adapter?.transformResponse?.(undefined, 200, '[{')?.success).toBe(false);
+});
+
+for (const provider of ['maqsam', 'mobishastra']) {
+  test(`${provider} accepts only configured account paths and non-overlapping outcomes`, () => {
+    const key = `CONVEY_SMS_RECEIPT_MAP_${provider.toUpperCase()}`;
+    const previous = process.env[key];
+    const parse = ProviderRegistry.getModule(provider)?.webhook?.parsePayload;
+    const config = { id: 'report.key', status: 'report.code', delivered: ['10'], failed: ['40'] };
+    const payload = { report: { key: '00123', code: 10 }, status: 'delivered' };
+    try {
+      for (const bad of [
+        '',
+        'bad json',
+        JSON.stringify({ ...config, failed: ['10'] }),
+        JSON.stringify({ ...config, id: 'report..key' }),
+      ]) {
+        process.env[key] = bad;
+        expect(parse?.(payload)).toEqual([]);
+      }
+      process.env[key] = JSON.stringify(config);
+      expect(parse?.(payload)?.[0]).toMatchObject({ providerMessageId: '00123', normalizedStatus: 'delivered' });
+      expect(parse?.({ report: { key: '123', code: 40 } })?.[0].normalizedStatus).toBe(NormalizedStatus.FAILED);
+      expect(parse?.({ report: { key: '123', code: 0 }, status: 'delivered' })).toEqual([]);
+      expect(parse?.({ report: Object.create(payload.report) })).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+  });
+}

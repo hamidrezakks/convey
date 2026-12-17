@@ -11,5 +11,16 @@ export const sendchampTransformer: Protocol = {
       { to: [to], message, sender_name: c.senderName, route: c.routeId },
       { Authorization: `Bearer ${c.publicKey}`, Accept: 'application/json' },
     ),
-  accept: (r) => (r.status === 'success' ? accepted(object(r.data).business_id) : undefined),
+  accept: (r) => {
+    const data = object(r.data);
+    if (
+      r.status !== 'success' ||
+      r.errors ||
+      (r.code !== undefined && r.code !== 200) ||
+      ['failed', 'rejected', 'expired', 'low funds'].includes(String(data.status).toLowerCase())
+    )
+      return;
+    // The SMS webhook echoes reference. A business ID is shared by multiple sends.
+    return accepted(data.reference ?? data.id);
+  },
 };

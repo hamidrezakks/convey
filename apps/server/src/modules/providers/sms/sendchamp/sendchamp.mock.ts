@@ -5,7 +5,7 @@ export class SendchampMockHandler implements ProviderMockHandler {
     return url === 'https://api.sendchamp.com/api/v1/sms/send';
   }
   buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
-    return Response.json({ status: 'success', data: { business_id: id } }, { status: 200 });
+    return Response.json({ status: 'success', data: { id, reference: id, status: 'processing' } }, { status: 200 });
   }
 }
 export const sendchampMock = new SendchampMockHandler();

@@ -209,8 +209,8 @@ const fixtures: Record<string, Fixture> = {
     url: 'https://api.sendchamp.com/api/v1/sms/send',
     headers: { ...bearer, ...accept },
     payload: { to: [phone], message: text, sender_name: 'Notify', route: 'dnd' },
-    success: { status: 'success', data: { business_id: digits } },
-    failure: { status: 'error', data: { business_id: digits } },
+    success: { status: 'success', data: { id: digits, reference: digits, status: 'processing' } },
+    failure: { status: 'error', data: { id: digits, reference: digits, status: 'processing' } },
   },
   simpletexting: {
     config: { apiKey, from: '+12025550124' },

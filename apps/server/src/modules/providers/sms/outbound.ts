@@ -49,7 +49,7 @@ async function post({ url, headers, body }: Submission) {
   return providerFetch(url, { method: 'POST', headers, body });
 }
 
-// These integrations submit one SMS only. No unsigned callback can advance delivery state.
+// These integrations submit one SMS only. Callbacks require a verified signature or an explicitly configured callback token.
 export class OutboundSms implements ProviderAdapter {
   readonly channel = Channel.SMS;
   readonly capabilities = {

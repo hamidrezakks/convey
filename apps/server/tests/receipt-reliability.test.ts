@@ -149,3 +149,61 @@ test('provider collision isolation and concurrent receipts produce one notificat
   const [metric] = await db.select().from(reportHourly).where(eq(reportHourly.team, team));
   expect(metric.deliveredCount).toBe(1);
 });
+
+test('direct provider callbacks require separate credentials and never persist raw reports or gateway envelopes', async () => {
+  for (const provider of ['sendchamp', 'maqsam', 'mobishastra']) {
+    const key = `CONVEY_SMS_RECEIPT_TOKEN_${provider.toUpperCase()}`;
+    const map = `CONVEY_SMS_RECEIPT_MAP_${provider.toUpperCase()}`;
+    const previous = process.env[key];
+    const old = process.env[map];
+    const token = 'a'.repeat(64);
+    const id = crypto.randomUUID();
+    const form = provider === 'mobishastra';
+    const report =
+      provider === 'sendchamp'
+        ? { service: 'sms', sms_uid: id, reference: id, status: 'delivered', message: 'private' }
+        : { tracking: id, result: 'OK', message: 'private' };
+    const raw = form
+      ? new URLSearchParams({ tracking: id, result: 'OK', message: 'private' }).toString()
+      : JSON.stringify(report);
+    const ingest = (body: string, credential: string, extra: Record<string, string> = {}) => {
+      const headers = { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', ...extra };
+      const req = new Request(`https://test.invalid/v1/webhooks/${provider}/status?receipt_token=${credential}`, {
+        method: 'POST',
+        body,
+        headers,
+      });
+      return WebhooksService.ingestWebhook(provider, body, headers, req, WebhookFlowType.STATUS);
+    };
+    try {
+      delete process.env[key];
+      expect((await ingest(raw, token)).status).toBe(WebhookStatus.UNAUTHORIZED);
+      process.env[key] = token;
+      if (provider !== 'sendchamp') {
+        delete process.env[map];
+        expect((await ingest(raw, token)).status).toBe(WebhookStatus.UNAUTHORIZED);
+        process.env[map] = JSON.stringify({ id: 'tracking', status: 'result', delivered: ['OK'], failed: ['ERROR'] });
+      }
+      expect((await ingest(raw, 'b'.repeat(64))).status).toBe(WebhookStatus.UNAUTHORIZED);
+      expect((await ingest(raw, token, { 'x-convey-webhook-signature': 'invalid' })).status).toBe(
+        WebhookStatus.UNAUTHORIZED,
+      );
+      expect((await ingest(raw, token)).status).toBe(WebhookStatus.ACCEPTED);
+      expect((await ingest(raw, token)).status).toBe(WebhookStatus.DUPLICATE_IGNORED);
+      const envelope = { type: 'sms.delivery', providerId: provider, providerMessageId: id, status: 'delivered' };
+      const forged = { ...envelope, providerMessageId: 'forged' };
+      await ingest(form ? new URLSearchParams(forged).toString() : JSON.stringify(forged), token);
+      const jobs = (await db.select().from(outbox).where(eq(outbox.type, 'webhook.ingest'))).filter(
+        (j) => j.payload.providerId === provider,
+      );
+      expect(jobs.flatMap((j) => j.payload.payload)).toEqual([envelope]);
+      expect(JSON.stringify(jobs)).not.toContain('private');
+      expect(JSON.stringify(jobs)).not.toContain(token);
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+      if (old === undefined) delete process.env[map];
+      else process.env[map] = old;
+    }
+  }
+});

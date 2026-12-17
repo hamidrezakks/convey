@@ -65,7 +65,7 @@ export const webhooksController = new Hono<AppEnv>({ strict: false })
     }),
   )
 
-  // --- Dedicated WhatsApp Status Webhook (Delivery / Read / Failure Receipts) ---
+  // --- Provider status webhook for delivery, read and failure receipts ---
   .post(
     '/webhooks/:provider/status',
     withOpenApi(WebhooksDocs.ingestStatus, async (c) => {

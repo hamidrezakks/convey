@@ -98,11 +98,11 @@ Modules implement the shared TypeScript adapter interface. Mock fixtures test lo
 | `isend-sms` | iSend SMS | iSendSMS messages v1 | Signed SMS gateway | Latin America |
 | `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Signed SMS gateway | France / Europe |
 | `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Signed SMS gateway | Self-hosted SMS Gateway |
-| `maqsam` | Maqsam | Maqsam SMS v2 | Signed SMS gateway | Middle East |
-| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Signed SMS gateway | Middle East / India |
+| `maqsam` | Maqsam | Maqsam SMS v2 | Account-mapped SMS callback or signed gateway | Middle East |
+| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Account-mapped SMS callback or signed gateway | Middle East / India |
 | `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Signed SMS gateway | North America |
 | `ruach-sms` | Ruach SMS | Ruach Notify SendSMS v2 | Signed SMS gateway | Nigeria |
-| `sendchamp` | Sendchamp | Sendchamp SMS v1 | Signed SMS gateway | Africa |
+| `sendchamp` | Sendchamp | Sendchamp SMS v1 | Direct SMS webhook or signed gateway | Africa |
 | `simpletexting` | SimpleTexting | SimpleTexting v2 messages | Signed SMS gateway | North America |
 | `sms-central` | SMS Central | SMS Central Australia v3.0 | Signed SMS gateway | Australia |
 | `sms77` | sms77 | REST API | ✅ Bearer Token | Germany / Europe |

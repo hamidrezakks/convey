@@ -1,9 +1,11 @@
 import type { ProviderMockHandler, ProviderWebhookMockParams } from '../core/provider-module';
 import { NormalizedStatus, type NormalizedWebhookEvent } from '../core/provider-types';
+import { readField, receiptMapping } from './direct-receipts';
 import { accepted, object, single } from './sms-fields';
 
 const undelivered = ['undeliv', 'expired', 'rejectd', 'rejected', 'undelivered', 'failed'];
-export function parseSmsReceipts(providerId: string, payload: unknown): NormalizedWebhookEvent[] {
+export function parseSmsReceipts(providerId: string, payload: unknown, allowRelay = true): NormalizedWebhookEvent[] {
+  const mapping = receiptMapping(providerId);
   const events = new Map<string, NormalizedWebhookEvent>();
   function emit(id: unknown, value: unknown, success: string[], failure: string[]) {
     const providerMessageId = accepted(id)?.providerMessageId;
@@ -28,7 +30,7 @@ export function parseSmsReceipts(providerId: string, payload: unknown): Normaliz
     const r = object(item);
     // A trusted account gateway can also translate a status lookup or aggregate multipart reports.
     if (r.type === 'sms.delivery') {
-      if (r.providerId === providerId) emit(r.providerMessageId, r.status, ['delivered'], ['failed']);
+      if (allowRelay && r.providerId === providerId) emit(r.providerMessageId, r.status, ['delivered'], ['failed']);
       continue;
     }
     switch (providerId) {
@@ -85,6 +87,15 @@ export function parseSmsReceipts(providerId: string, payload: unknown): Normaliz
         break;
       case 'ruach-sms':
         emit(r.messageId, r.status, ['delivrd'], undelivered);
+        break;
+      case 'maqsam':
+      case 'mobishastra':
+        if (mapping) emit(readField(r, mapping.id), readField(r, mapping.status), mapping.delivered, mapping.failed);
+        break;
+      case 'sendchamp':
+        if (r.service === 'sms' && accepted(r.sms_uid)) {
+          emit(r.reference ?? r.sms_uid, r.status, ['delivered'], ['failed', 'rejected', 'expired', 'low funds']);
+        }
         break;
       case 'simpletexting':
         emit(object(r.values).messageId, r.type, ['delivery_report'], ['non_delivered_report']);

@@ -59,6 +59,14 @@ function guide(p: WebsiteProvider) {
             '',
             smsReceiptSetup[p.id],
             '',
+            ...(['maqsam', 'mobishastra', 'sendchamp'].includes(p.id)
+              ? [
+                  `For [direct callbacks](/docs/webhooks#direct-sms-callbacks), set ${code(`CONVEY_SMS_RECEIPT_TOKEN_${p.id.toUpperCase()}`)} on the server and register ${code(`https://convey.example.com/v1/webhooks/${p.id}/status?receipt_token=TOKEN`)} with your host and private token. Keep the URL secret.`,
+                  '',
+                  'Alternatively, use the signed gateway below.',
+                  '',
+                ]
+              : []),
             `Set ${code(`CONVEY_WEBHOOK_SECRET_${p.id.toUpperCase().replaceAll('-', '_')}`)} on the server and your [trusted gateway](/docs/webhooks#signed-sms-receipts). Have the gateway sign and POST the report to ${code(`/v1/webhooks/${p.id}/status`)}.`,
           ]
         : []),

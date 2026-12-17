@@ -190,15 +190,15 @@ export const smsReceiptSetup: Record<string, string> = {
   kannel:
     'Set `KANNEL_RECEIPT_URL` to the gateway and enable [Kannel DLRs](https://www.kannel.org/download/kannel-userguide-snapshot/userguide.html) on your SMSC. Convey sets mask 3 and adds `reference` and `status=%d` to the URL. Forward the query values (1 delivered, 2 failed). Without the URL the submission has no correlation ID.',
   maqsam:
-    'Gateway translation required. Obtain the terminal SMS report from your Maqsam account and map the original `message.identifier` to `providerMessageId`.',
+    'Confirm that your account can POST terminal SMS delivery reports. The [Maqsam API index](https://maqsam.com/apis) does not document their format. Configure `CONVEY_SMS_RECEIPT_MAP_MAQSAM` from your account samples. The ID field must echo `message.identifier` from the SMS send response.',
   mobishastra:
-    'Gateway translation required. Map the XML send response `msg_id` to `providerMessageId` when your account supplies a final delivery result. `Send Successful` only indicates acceptance.',
+    'Request a delivery report POST from MobiShastra and confirm its fields against the [delivery report panel](https://www.mobishastra.com/web-sms-panel.php). Configure `CONVEY_SMS_RECEIPT_MAP_MOBISHASTRA` with the field that echoes the original `msg_id` and your terminal codes. The [API guide](https://www.prowebsms.com/assets/bs3/img/blog/opencart/doc/mobishastra/Mobishastra_API_Document.pdf) describes inbound texts separately. Neither those texts nor send acknowledgements confirm delivery.',
   'ring-central':
     'Subscribe to [message store events](https://developers.ringcentral.com/guide/notifications/event-filters/batch-messages). Fetch the updated message record and forward `direction=Outbound`, `type=SMS`, `id` and `messageStatus`. Use `Delivered`, `SendingFailed` or `DeliveryFailed`. A change notification alone cannot establish delivery.',
   'ruach-sms':
     'Configure the [Ruach delivery report callback](https://docs.ruachnet.com/api-reference/webhooks/delivery-reports). Forward the GET parameters `messageId` and `status` (for example `DELIVRD` or `UNDELIV`).',
   sendchamp:
-    'Gateway translation required. Match a verified final SMS report to `data.business_id` from the send response and use that value for `providerMessageId`.',
+    'In Account Settings → APIs and Webhooks, register the [SMS webhook](https://sendchamp.readme.io/reference/webhook). Convey expects `service=sms`, `sms_uid`, `status` and the echoed `reference`. The [send response](https://sendchamp.readme.io/reference/send-sms-api) supplies `data.reference` or `data.id`. If the webhook omits the reference, Convey matches `sms_uid`. [Delivered](https://sendchamp.readme.io/reference/sms-status) confirms delivery. Failed, rejected, expired and low funds signal failure. Sent and pending remain intermediate. Earlier sends recorded with only a business ID cannot be matched safely.',
   simpletexting:
     'Subscribe to delivery and non-delivery reports. Forward `type` (`DELIVERY_REPORT` or `NON_DELIVERED_REPORT`) and `values.messageId`. Ignore outgoing-message notifications.',
   'sms-central':

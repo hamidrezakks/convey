@@ -452,12 +452,12 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.29 `maqsam` — Maqsam SMS
 - **Protocol** Maqsam SMS v2
 - **Configuration** `MAQSAM_ACCESS_KEY_ID`, `MAQSAM_ACCESS_SECRET`, `MAQSAM_SENDER_ID`
-- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
+- **Delivery receipts** [Account-mapped SMS callback](https://convey.kks.sh/docs/webhooks/#direct-sms-callbacks) or [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.30 `mobishastra` — MobiShastra SMS
 - **Protocol** MobiShastra sendsms_api_json
 - **Configuration** `MOBISHASTRA_USERNAME`, `MOBISHASTRA_PASSWORD`, `MOBISHASTRA_SENDER_ID`
-- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
+- **Delivery receipts** [Account-mapped SMS callback](https://convey.kks.sh/docs/webhooks/#direct-sms-callbacks) or [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.31 `ring-central` — RingCentral SMS
 - **Protocol** RingCentral JWT OAuth and REST v1.0 SMS
@@ -472,7 +472,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.33 `sendchamp` — Sendchamp SMS
 - **Protocol** Sendchamp SMS v1
 - **Configuration** `SENDCHAMP_PUBLIC_KEY`, `SENDCHAMP_ROUTE_ID`, `SENDCHAMP_SENDER_NAME`
-- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
+- **Delivery receipts** [Direct SMS webhook](https://convey.kks.sh/docs/webhooks/#direct-sms-callbacks) or [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.34 `simpletexting` — SimpleTexting SMS
 - **Protocol** SimpleTexting v2 messages

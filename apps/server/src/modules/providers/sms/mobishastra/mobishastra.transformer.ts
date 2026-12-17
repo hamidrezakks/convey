@@ -1,4 +1,4 @@
-import { accepted, json, type Protocol } from '../outbound';
+import { accepted, json, type Protocol, single } from '../outbound';
 
 // MobiShastra sendsms_api_json
 export const mobishastraTransformer: Protocol = {
@@ -11,10 +11,23 @@ export const mobishastraTransformer: Protocol = {
       { user: c.username, pwd: c.password, number, msg, sender: c.senderId, language: unicode ? 'Unicode' : 'English' },
     ]);
   },
-  accept: (_r, _status, raw) =>
-    accepted(
+  accept: (_r, _status, raw) => {
+    if (raw.startsWith('[')) {
+      let record: unknown;
+      try {
+        record = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      const message = single(record);
+      return message.response === 'send success' && typeof message.number === 'string' && /^\d+$/.test(message.number)
+        ? accepted(message.msg_id)
+        : undefined;
+    }
+    return accepted(
       /^(?:<\?xml[^>]*>\s*)?<response>\s*<message>\s*<msg_id>\s*(\d+)\s*<\/msg_id>\s*<number>\s*\d+\s*<\/number>\s*<str_response>\s*Send Successful\s*<\/str_response>\s*<\/message>\s*<\/response>$/.exec(
         raw,
       )?.[1],
-    ),
+    );
+  },
 };
