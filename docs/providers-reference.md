@@ -1,6 +1,6 @@
 # Convey Comprehensive Provider Reference & Integration Manual
 
-The catalog contains **88 module entries** across five channels. **3 incomplete SMS integrations are disabled.** Consult the [provider audit matrix](provider-porting-matrix.md) for implementation status and remaining verification; the entries below are configuration references, not certification.
+The catalog contains **88 module entries** across five channels. All entries accept configuration. Consult the [provider audit matrix](provider-porting-matrix.md) for implementation status and remaining verification; the entries below are configuration references, not certification.
 - 📧 **Email Channel** (20 Module Entries)
 - 📱 **SMS Channel** (39 Module Entries)
 - 🔔 **Push Notifications Channel** (8 Module Entries)
@@ -410,8 +410,8 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Delivery receipts** Unsupported
 
 ### 4.21 `eazy-sms` — Eazy SMS
-- **Protocol** Disabled
-- **Configuration** `EAZYSMS_API_KEY`, `EAZYSMS_SENDER_ID`
+- **Protocol** Spotler Message API v3 (Eazy SMS)
+- **Configuration** `EAZYSMS_API_KEY`, `EAZYSMS_CHANNEL_ID`, optional `EAZYSMS_SENDER_ID`
 - **Delivery receipts** Unsupported
 
 ### 4.22 `firetext` — Firetext UK SMS
@@ -430,8 +430,8 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Webhook Verification**: HMAC / Secret
 
 ### 4.25 `imedia` — iMedia SMS
-- **Protocol** Disabled
-- **Configuration** `IMEDIA_USER_NAME`, `IMEDIA_PASSWORD`, `IMEDIA_SENDER_ID`
+- **Protocol** iMedia Mobile Branding SMSBrandname SendSMS
+- **Configuration** `IMEDIA_TOKEN`, `IMEDIA_SENDER_ID`
 - **Delivery receipts** Unsupported
 
 ### 4.26 `isend-sms` — iSend SMS
@@ -465,8 +465,8 @@ For any provider integration, credentials and parameters are resolved using the 
 - **Delivery receipts** Unsupported
 
 ### 4.32 `ruach-sms` — Ruach SMS
-- **Protocol** Disabled
-- **Configuration** `RUACH_SMS_API_KEY`, `RUACH_SMS_SENDER_ID`
+- **Protocol** Ruach Notify SendSMS v2
+- **Configuration** `RUACH_SMS_API_KEY`, `RUACH_SMS_CLIENT_ID`, `RUACH_SMS_SENDER_ID`
 - **Delivery receipts** Unsupported
 
 ### 4.33 `sendchamp` — Sendchamp SMS

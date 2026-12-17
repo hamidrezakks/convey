@@ -452,7 +452,7 @@ services:
     restart: unless-stopped
     ports: ["${MOCK_EAZY_SMS_PORT:-4058}:4058"]
     environment: { PROVIDER_ID: eazy-sms, PORT: 4058, WEBHOOK_URL: http://convey-server:3000/v1/webhooks/providers }
-    networks: { convey-network: { aliases: [api.eazysms.com, mock-eazy-sms] } }
+    networks: { convey-network: { aliases: [api.eazy.im, mock-eazy-sms] } }
 
   mock-firetext:
     build: { context: ., dockerfile: Dockerfile, target: mock-server }
@@ -479,7 +479,7 @@ services:
     restart: unless-stopped
     ports: ["${MOCK_IMEDIA_PORT:-4061}:4061"]
     environment: { PROVIDER_ID: imedia, PORT: 4061, WEBHOOK_URL: http://convey-server:3000/v1/webhooks/providers }
-    networks: { convey-network: { aliases: [api.imedia.com, mock-imedia] } }
+    networks: { convey-network: { aliases: [api.mobilebranding.vn, mock-imedia] } }
 
   mock-isend-sms:
     build: { context: ., dockerfile: Dockerfile, target: mock-server }
@@ -515,7 +515,7 @@ services:
     restart: unless-stopped
     ports: ["${MOCK_RUACH_SMS_PORT:-4065}:4065"]
     environment: { PROVIDER_ID: ruach-sms, PORT: 4065, WEBHOOK_URL: http://convey-server:3000/v1/webhooks/providers }
-    networks: { convey-network: { aliases: [api.ruachsms.com, mock-ruach-sms] } }
+    networks: { convey-network: { aliases: [app.notify.ng, mock-ruach-sms] } }
 
   mock-sms-central:
     build: { context: ., dockerfile: Dockerfile, target: mock-server }

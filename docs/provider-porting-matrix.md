@@ -75,12 +75,12 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 | sms | `clickatell` | Outbound SMS |
 | sms | `clicksend` | Present; protocol review pending |
 | sms | `cm-telecom` | Outbound SMS |
-| sms | `eazy-sms` | Unavailable |
+| sms | `eazy-sms` | Outbound SMS |
 | sms | `firetext` | Repaired send path |
 | sms | `forty-six-elks` | Repaired send path |
 | sms | `generic-sms` | Present; protocol review pending |
 | sms | `gupshup` | Outbound SMS |
-| sms | `imedia` | Unavailable |
+| sms | `imedia` | Outbound SMS |
 | sms | `infobip` | Present; protocol review pending |
 | sms | `isend-sms` | Outbound SMS |
 | sms | `isendpro-sms` | Outbound SMS |
@@ -91,7 +91,7 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 | sms | `nexmo` | Repaired send path |
 | sms | `plivo` | Present; protocol review pending |
 | sms | `ring-central` | Outbound SMS |
-| sms | `ruach-sms` | Unavailable |
+| sms | `ruach-sms` | Outbound SMS |
 | sms | `sendchamp` | Outbound SMS |
 | sms | `simpletexting` | Outbound SMS |
 | sms | `sinch` | Repaired send path |
@@ -123,13 +123,11 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 
 ## Remaining implementation work
 
-Three SMS integrations remain blocked.
+All 20 formerly unavailable adapters now support single-recipient text submission. The latest three use the following references.
 
-- `eazy-sms` needs a current product reference and the SMS submission endpoint. The catalog link redirects to another service.
-- `imedia` needs a confirmed vendor host, authentication specification and SMS API contract.
-- `ruach-sms` needs a client ID in addition to the existing credentials and a confirmed submission and response contract. The authentication example alone does not establish those details.
-
-For each unavailable integration, obtain its current account/region API contract, implement authentication and exact request/response schemas, add recorded sanitized success/rejection/throttle fixtures, then remove its entry from `INCOMPLETE_NATIVE_PROVIDERS`. `generic-sms` remains available only for an explicitly configured gateway implementing Convey's generic JSON contract.
+- `eazy-sms` uses [Spotler Message v3](https://developers.eazy.im/) and [SMS channel and contact addressing examples](https://github.com/novuhq/novu/blob/next/packages/providers/src/lib/sms/eazy-sms/eazy-sms.provider.spec.ts). Configure an SMS channel ID alongside the bearer key.
+- `imedia` uses the [public Mobile Branding integration](https://github.com/novuhq/novu/blob/next/packages/providers/src/lib/sms/imedia/imedia.provider.ts). No vendor manual was available. Confirm api.mobilebranding.vn with the account owner and use an API token and approved brand.
+- `ruach-sms` uses [Ruach SendSMS v2](https://docs.ruachnet.com/api-reference/sms/send-sms-post) with an API key, client ID and approved sender.
 
 For every remaining module, finish a vendor-specific contract review, validate advertised attachments/templates/media/batch handling, and verify native webhook event envelopes and signatures. Existing mock success responses are simulation fixtures, not evidence of real delivery. Multi-recipient partial acceptance and per-recipient correlation need a dedicated design before batch support can be certified.
 

@@ -1,50 +1,14 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { ImediaAdapterConfig, ImediaApiRequest, ImediaApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class ImediaTransformer
-  implements ProviderTransformer<ImediaAdapterConfig, ImediaApiRequest, ImediaApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: ImediaAdapterConfig): ImediaApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: ImediaApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `IMEDIA_ERROR_${statusCode}`,
-        message: response.message || response.error || 'Imedia SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const imediaTransformer = new ImediaTransformer();
+// iMedia Mobile Branding SMSBrandname SendSMS
+export const imediaTransformer: Protocol = {
+  id: 'imedia',
+  required: ['token', 'senderId'],
+  request: (c, to, message) =>
+    json(
+      'https://api.mobilebranding.vn/api/SMSBrandname/SendSMS',
+      { to: `+${to}`, from: c.senderId, message, scheduled: '', requestId: '', useUnicode: 1, type: 1 },
+      { token: c.token },
+    ),
+  accept: (r) => (r.errorCode === '000' ? accepted(r.referentId) : undefined),
+};

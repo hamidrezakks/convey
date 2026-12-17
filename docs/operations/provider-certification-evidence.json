@@ -27,8 +27,22 @@
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
     "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
   },
+  "eazy-sms": {
+    "apiVersion": "Spotler Message API v3 (Eazy SMS)",
+    "request": "apps/server/tests/provider-outbound-sms.test.ts",
+    "response": "apps/server/tests/provider-outbound-sms.test.ts",
+    "failure": "apps/server/tests/provider-outbound-sms.test.ts",
+    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+  },
   "gupshup": {
     "apiVersion": "Gupshup Enterprise GatewayAPI 1.1",
+    "request": "apps/server/tests/provider-outbound-sms.test.ts",
+    "response": "apps/server/tests/provider-outbound-sms.test.ts",
+    "failure": "apps/server/tests/provider-outbound-sms.test.ts",
+    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+  },
+  "imedia": {
+    "apiVersion": "iMedia Mobile Branding SMSBrandname SendSMS",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
@@ -71,6 +85,13 @@
   },
   "ring-central": {
     "apiVersion": "RingCentral JWT OAuth and REST v1.0 SMS",
+    "request": "apps/server/tests/provider-outbound-sms.test.ts",
+    "response": "apps/server/tests/provider-outbound-sms.test.ts",
+    "failure": "apps/server/tests/provider-outbound-sms.test.ts",
+    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+  },
+  "ruach-sms": {
+    "apiVersion": "Ruach Notify SendSMS v2",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",

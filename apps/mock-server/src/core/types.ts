@@ -31,6 +31,7 @@ export interface ProviderMockHandler {
   readonly id: string;
   readonly channel: Channel;
   readonly defaultPort?: number;
+  readonly supportsReceipts?: boolean;
   matchesRequest(req: Request, url: URL): boolean;
   handle(req: Request, ctx?: Partial<MockRequestContext>): Promise<Response>;
 }

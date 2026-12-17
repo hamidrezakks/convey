@@ -30,7 +30,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'provider-readiness',
     question: 'Which providers are ready for real traffic today?',
     answer:
-      'Offline tests cover Resend, Twilio and 17 outbound SMS adapters. Eazy SMS, iMedia and Ruach SMS remain disabled pending vendor API details. Verify delivery with your own account before routing production traffic.',
+      'Offline tests cover Resend, Twilio and 20 additional outbound SMS adapters. All 88 integrations are available for configuration. Verify delivery with your own account before routing production traffic.',
     docHref: { label: 'View Provider Readiness', href: '/docs/providers' },
   },
   {

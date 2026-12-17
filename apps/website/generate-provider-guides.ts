@@ -167,7 +167,7 @@ function guide(p: WebsiteProvider) {
     !item.docsUrl.includes('convey.io') &&
     p.slug !== 'infobip-sms'
   )
-    links.push(`[Vendor documentation](${item.docsUrl})`);
+    links.push(`[${p.id === 'imedia' ? 'Public integration reference' : 'Vendor documentation'}](${item.docsUrl})`);
   return [...lines, '', '## References', '', links.join(' · '), ''].join('\n');
 }
 

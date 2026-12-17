@@ -1,32 +1,11 @@
-import type {
-  ProviderMockHandler,
-  ProviderMockResponseParams,
-  ProviderWebhookMockParams,
-} from '../../core/provider-module';
+import type { ProviderMockHandler, ProviderMockResponseParams } from '../../core/provider-module';
 
 export class RuachSmsMockHandler implements ProviderMockHandler {
-  matchesRequest(url: string): boolean {
-    const lower = url.toLowerCase();
-    return lower.includes('ruach-sms') || lower.includes('ruachsms');
+  matchesRequest(url: string) {
+    return url === 'https://app.notify.ng/api/v2/SendSMS';
   }
-
-  buildResponse({ providerMessageId }: ProviderMockResponseParams): Response {
-    return new Response(
-      JSON.stringify({
-        status: 'SUCCESS',
-        message_id: providerMessageId,
-        code: 200,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
-  }
-
-  buildWebhookPayload({ eventType: _eventType, providerMessageId, recipient }: ProviderWebhookMockParams) {
-    return {
-      payload: { message_id: providerMessageId, status: 'DELIVERED', phone: recipient },
-      headers: { 'content-type': 'application/json' },
-    };
+  buildResponse({ providerMessageId: id }: ProviderMockResponseParams) {
+    return Response.json({ ErrorCode: 0, Data: [{ MessageId: id }] }, { status: 200 });
   }
 }
-
 export const ruachSmsMock = new RuachSmsMockHandler();

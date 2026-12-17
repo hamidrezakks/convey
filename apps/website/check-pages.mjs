@@ -54,7 +54,9 @@ for (const channel of ['EMAIL', 'SMS']) {
   assert.ok(directory.includes(`\`${channel}\` / \`infobip\``));
 }
 assert.match(directory, /`unifonic` \| Offline tested/);
-assert.match(directory, /`ruach-sms` \| Disabled/);
+for (const id of ['eazy-sms', 'imedia', 'ruach-sms']) {
+  assert.ok(directory.includes(`/integration-${id}.md) | \`SMS\` / \`${id}\` | Offline tested`));
+}
 assert.ok(providerResults.some(({ url }) => url === '/docs/integrations/pagerduty'));
 const { providers } = await import('./src/lib/providers.ts');
 for (const p of providers) {
@@ -70,6 +72,7 @@ for (const p of providers) {
   // Only use the required variables from the published snippet. Never contact a vendor.
   const credentials = {};
   const examples = {
+    EAZYSMS_CHANNEL_ID: 'test@sms.eazy.im',
     KANNEL_GATEWAY_URL: 'https://gateway.test/cgi-bin/sendsms',
     ISEND_SMS_SENDER_ID: '123',
     RINGCENTRAL_SERVER_URL: 'https://platform.ringcentral.com',

@@ -1,50 +1,16 @@
-import { httpErrorCategory } from '../../core/provider-http';
-import type { ProviderSendOptions, ProviderSendResult, ProviderTransformer } from '../../core/provider-types';
-import type { EazySmsAdapterConfig, EazySmsApiRequest, EazySmsApiResponse } from './types';
+import { accepted, json, type Protocol } from '../outbound';
 
-export class EazySmsTransformer
-  implements ProviderTransformer<EazySmsAdapterConfig, EazySmsApiRequest, EazySmsApiResponse>
-{
-  transformRequest(options: ProviderSendOptions, config?: EazySmsAdapterConfig): EazySmsApiRequest {
-    const rawTo = options.recipient.phone || options.recipient.to;
-    const recipientPhone = Array.isArray(rawTo) ? rawTo[0] : (rawTo as string) || '';
-
-    const text = (options.content.text || options.content.body || options.content.title || '') as string;
-    const from = options.senderName || config?.from || config?.senderId;
-
-    return {
-      to: recipientPhone,
-      from,
-      text,
-      mediaUrl: options.content.mediaUrl,
-    };
-  }
-
-  transformResponse(response: EazySmsApiResponse, statusCode = 200, rawBody?: unknown): ProviderSendResult {
-    const msgId = response.id || response.messageId;
-
-    if (
-      statusCode >= 200 &&
-      statusCode < 300 &&
-      (msgId || response.status === 'success' || response.statusCode === 200)
-    ) {
-      return {
-        success: true,
-        providerMessageId: msgId,
-        metadata: { rawPayload: rawBody || response },
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        code: `EAZY_SMS_ERROR_${statusCode}`,
-        message: response.message || response.error || 'EazySms SMS API request failed',
-        category: httpErrorCategory(statusCode),
-      },
-      metadata: { rawPayload: rawBody || response },
-    };
-  }
-}
-
-export const eazySmsTransformer = new EazySmsTransformer();
+// Spotler Message API v3 (Eazy SMS)
+export const eazySmsTransformer: Protocol = {
+  id: 'eazy-sms',
+  required: ['apiKey', 'channelId'],
+  optional: ['senderId'],
+  validate: (c) => /^[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]*@sms\.eazy\.im$/.test(c.channelId),
+  request: (c, to, text) =>
+    json(
+      `https://api.eazy.im/v3/channels/${c.channelId}/messages/${to}@sms.eazy.im`,
+      { message: { type: 'text', text }, senderId: c.senderId },
+      { Authorization: `Bearer ${c.apiKey}` },
+    ),
+  accept: (r) => (r.error || r.errors || r.status === 'rejected' ? undefined : accepted(r.id)),
+};

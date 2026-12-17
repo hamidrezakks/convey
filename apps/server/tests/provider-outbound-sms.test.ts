@@ -30,6 +30,45 @@ interface Fixture {
 
 // Independent wire fixtures, including HTTP-success bodies that did not accept one message.
 const fixtures: Record<string, Fixture> = {
+  'eazy-sms': {
+    config: { apiKey, channelId: 'channel@sms.eazy.im' },
+    url: 'https://api.eazy.im/v3/channels/channel@sms.eazy.im/messages/12025550123@sms.eazy.im',
+    headers: bearer,
+    payload: { message: { type: 'text', text } },
+    success: { id: digits },
+    failure: { error: 'channel unavailable', id: digits },
+  },
+  imedia: {
+    config: { token: 'secret', senderId },
+    url: 'https://api.mobilebranding.vn/api/SMSBrandname/SendSMS',
+    headers: { token: 'secret' },
+    payload: {
+      to: '+12025550123',
+      from: 'Notify',
+      message: text,
+      scheduled: '',
+      requestId: '',
+      useUnicode: 1,
+      type: 1,
+    },
+    success: { errorCode: '000', referentId: digits },
+    failure: { errorCode: '001', errorMessage: 'rejected', referentId: digits },
+  },
+  'ruach-sms': {
+    config: { apiKey, clientId: 'customer', senderId },
+    url: 'https://app.notify.ng/api/v2/SendSMS',
+    payload: {
+      ApiKey: 'secret',
+      ClientId: 'customer',
+      MobileNumbers: phone,
+      SenderId: 'Notify',
+      Message: text,
+      Is_Flash: false,
+      Is_Unicode: false,
+    },
+    success: { ErrorCode: 0, Data: [{ MessageId: digits, MobileNumber: phone }] },
+    failure: { ErrorCode: 3, Data: [{ MessageId: digits }] },
+  },
   'afro-sms': {
     config: { apiKey, senderId },
     url: 'https://api.afromessage.com/api/send',
@@ -385,6 +424,59 @@ test('MobiShastra uses big-endian Unicode hex for non-ASCII SMS', async () => {
       fixtures.mobishastra.config,
     );
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject([{ language: 'Unicode', msg: '00410628' }]);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+test('Eazy requires the SMS channel and supports an approved sender override', async () => {
+  const adapter = ProviderRegistry.getModule('eazy-sms')?.adapter;
+  for (const channelId of ['../send@sms.eazy.im', 'acct@whatsapp.eazy.im', 'channel?test@sms.eazy.im', '']) {
+    expect(adapter?.hasSetup?.({ apiKey, channelId, senderId })).toBe(false);
+  }
+  const fetch = spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ id: 'eazy-id' }));
+  try {
+    const result = await adapter?.send(sms, {
+      EAZYSMS_API_KEY: apiKey,
+      EAZYSMS_CHANNEL_ID: 'acct@sms.eazy.im',
+      EAZYSMS_SENDER_ID: 'Notice',
+    });
+    expect(result?.providerMessageId).toBe('eazy-id');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+      message: { text, type: 'text' },
+      senderId: 'Notice',
+    });
+  } finally {
+    fetch.mockRestore();
+  }
+});
+test('iMedia rejects legacy passwords and incomplete acknowledgements', () => {
+  const adapter = ProviderRegistry.getModule('imedia')?.adapter;
+  expect(adapter?.hasSetup?.({ IMEDIA_USER_NAME: 'user', IMEDIA_PASSWORD: 'secret', IMEDIA_SENDER_ID: senderId })).toBe(
+    false,
+  );
+  expect(adapter?.transformResponse?.({ errorCode: '000' }, 200).success).toBe(false);
+  expect(adapter?.transformResponse?.({ errorCode: 0, referentId: digits }, 200).success).toBe(false);
+});
+test('Ruach requires a client ID and a single message acknowledgement, including Unicode', async () => {
+  const adapter = ProviderRegistry.getModule('ruach-sms')?.adapter;
+  expect(adapter?.hasSetup?.({ apiKey, senderId })).toBe(false);
+  for (const Data of [[], [{}], [{ MessageId: 'first' }, { MessageId: 'second' }]]) {
+    expect(adapter?.transformResponse?.({ ErrorCode: 0, Data }, 200).success).toBe(false);
+  }
+  const fetch = spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    Response.json({ ErrorCode: '0', Data: [{ MessageId: 'test-id' }] }),
+  );
+  try {
+    const result = await adapter?.send(
+      { ...sms, content: { text: 'Ẹ káàbọ̀' } },
+      { RUACH_SMS_API_KEY: apiKey, RUACH_SMS_CLIENT_ID: 'client', RUACH_SMS_SENDER_ID: senderId },
+    );
+    expect(result?.providerMessageId).toBe('test-id');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      ClientId: 'client',
+      Is_Unicode: true,
+      MobileNumbers: phone,
+    });
   } finally {
     fetch.mockRestore();
   }

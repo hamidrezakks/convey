@@ -9,6 +9,7 @@ export type Submission = { url: string; headers: Config; body: string | URLSearc
 export type Protocol = {
   id: string;
   required: string[];
+  optional?: string[];
   validate?: (config: Config) => boolean;
   request: (config: Config, phone: string, text: string) => Submission;
   token?: (config: Config) => Submission;
@@ -81,6 +82,12 @@ export class OutboundSms implements ProviderAdapter {
       const value = normalized[key];
       if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value)) return;
       config[key] = value.trim();
+    }
+    for (const key of this.protocol.optional ?? []) {
+      const value = normalized[key];
+      if (value == null || value === '') continue;
+      if (typeof value !== 'string' || /[\r\n]/.test(value)) return;
+      if (value.trim()) config[key] = value.trim();
     }
     if (!this.protocol.validate || this.protocol.validate(config)) return config;
   }

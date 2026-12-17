@@ -70,6 +70,18 @@ export class GenericSmsMockHandler implements ProviderMockHandler {
   }
 }
 
+function outboundSms(id: string, host: string, response: (id: string) => unknown): ProviderMockHandler {
+  return {
+    id,
+    channel: 'sms',
+    supportsReceipts: false,
+    matchesRequest: (_req, url) => url.hostname === host || url.pathname.startsWith(`/${id}/`),
+    async handle() {
+      return Response.json(response(generateProviderId(id)));
+    },
+  };
+}
+
 export const otherSmsHandlers: Record<string, ProviderMockHandler> = {
   messagebird: new GenericSmsMockHandler('messagebird', ['messagebird.com'], ['/messages']),
   sinch: new GenericSmsMockHandler('sinch', ['sinch.com'], ['/batches']),
@@ -92,14 +104,14 @@ export const otherSmsHandlers: Record<string, ProviderMockHandler> = {
   'brevo-sms': new GenericSmsMockHandler('brevo-sms', ['brevo.com'], ['/transactionalSMS/send']),
   'bulk-sms': new GenericSmsMockHandler('bulk-sms', ['bulksms.com'], ['/messages']),
   clickatell: new GenericSmsMockHandler('clickatell', ['clickatell.com'], ['/messages']),
-  'eazy-sms': new GenericSmsMockHandler('eazy-sms', ['eazysms.com'], ['/api/sms']),
+  'eazy-sms': outboundSms('eazy-sms', 'api.eazy.im', (id) => ({ id })),
   firetext: new GenericSmsMockHandler('firetext', ['firetext.co.uk'], ['/api/sendsms']),
   'forty-six-elks': new GenericSmsMockHandler('forty-six-elks', ['46elks.com'], ['/SMS']),
-  imedia: new GenericSmsMockHandler('imedia', ['imedia.com'], ['/sms']),
+  imedia: outboundSms('imedia', 'api.mobilebranding.vn', (id) => ({ errorCode: '000', referentId: id })),
   'isend-sms': new GenericSmsMockHandler('isend-sms', ['isendsms.com'], ['/api/sms']),
   'isendpro-sms': new GenericSmsMockHandler('isendpro-sms', ['isendpro.com'], ['/sms/send']),
   mobishastra: new GenericSmsMockHandler('mobishastra', ['mobishastra.com'], ['/send']),
-  'ruach-sms': new GenericSmsMockHandler('ruach-sms', ['ruachsms.com'], ['/send']),
+  'ruach-sms': outboundSms('ruach-sms', 'app.notify.ng', (id) => ({ ErrorCode: 0, Data: [{ MessageId: id }] })),
   'sms-central': new GenericSmsMockHandler('sms-central', ['smscentral.com.au'], ['/api/sms']),
   smsmode: new GenericSmsMockHandler('smsmode', ['smsmode.com'], ['/http/1.6/sendSMS.do']),
   sns: new GenericSmsMockHandler('sns', ['sns.amazonaws.com'], ['/sns']),

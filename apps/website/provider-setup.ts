@@ -35,11 +35,11 @@ export const setup: Record<string, string> = {
   unifonic:
     'Create an SMS application and copy its AppSid. Select a sender ID approved for that application and the target country. Supply the exact registered name.',
   'eazy-sms':
-    'The listed Eazy documentation redirects to another service. Confirm the SMS product, API host and authentication method with the account owner before configuring credentials.',
+    'In Spotler Message, copy the API key and the full channel ID from your SMS channel. Include the @sms.eazy.im suffix, for example account@sms.eazy.im. Leave the optional sender blank to use the channel default, or set an approved sender ID. Pass an international phone number as the recipient. Convey builds the SMS contact address.',
   imedia:
-    'The catalog does not identify a verifiable SMS endpoint. A current iMedia API reference and sample success and rejection responses are needed.',
+    'Confirm with your iMedia account contact that your account uses the Mobile Branding SMSBrandname endpoint at api.mobilebranding.vn. Request a token and an approved brand name for that service. Set IMEDIA_TOKEN and IMEDIA_SENDER_ID. Legacy username and password fields cannot authenticate this request. The protocol follows a public integration reference. Confirm its details with iMedia before using production credentials.',
   'ruach-sms':
-    'The published authentication example also requires a client ID. The planned fields below are incomplete. Confirm the active SMS host, submission path and acknowledgement format with Ruach.',
+    'Copy the paired API key and client ID from the Ruach developer settings and register your sender ID. This adapter uses the Notify v2 endpoint at app.notify.ng. Give Convey one international phone number. It removes the leading plus, enables Unicode for non-ASCII text and checks for a zero error code and one message ID.',
   ses: 'Choose the SES region where your sender identity is verified. Grant the sending identity ses:SendEmail and use its access key pair. Check recipient restrictions if the account is still in the SES sandbox.',
   sendgrid:
     'Authenticate the sending domain or verify a sender. Create an API key with Mail Send access. Keep the event verification key separate from the key used to send.',

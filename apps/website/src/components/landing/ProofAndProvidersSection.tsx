@@ -168,8 +168,7 @@ export function ProofAndProvidersSection({ providers }: { providers: WebsiteProv
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600">
                 {providers.filter((p) => p.status === 'Offline tested').length} adapters have passed offline contract
-                tests. {providers.filter((p) => p.status === 'Disabled').length} SMS adapters are disabled. Verify live
-                delivery with your own account before production use.
+                tests. Verify live delivery with your own account before production use.
               </p>
             </div>
 
@@ -211,7 +210,7 @@ export function ProofAndProvidersSection({ providers }: { providers: WebsiteProv
                 setLimit(pageSize);
               }}
             >
-              {['All statuses', 'Offline tested', 'Unverified', 'Disabled'].map((item) => (
+              {['All statuses', ...new Set(providers.map((p) => p.status))].map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>

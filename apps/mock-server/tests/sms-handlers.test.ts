@@ -153,3 +153,24 @@ describe('SMS Provider Handlers', () => {
     expect(data.data.messageId).toBeDefined();
   });
 });
+
+describe('Outbound SMS acknowledgements', () => {
+  for (const [id, url] of [
+    ['eazy-sms', 'https://api.eazy.im/v3/channels/example@sms.eazy.im/messages/12025550123@sms.eazy.im'],
+    ['imedia', 'https://api.mobilebranding.vn/api/SMSBrandname/SendSMS'],
+    ['ruach-sms', 'https://app.notify.ng/api/v2/SendSMS'],
+  ]) {
+    it(`routes ${id} and returns its native response without receipts`, async () => {
+      const { findHandlerForRequest } = await import('../src/core/engine');
+      const request = new Request(url, { method: 'POST' });
+      const handler = findHandlerForRequest(request, new URL(url));
+      expect(handler?.id).toBe(id);
+      expect(handler?.supportsReceipts).toBe(false);
+      const data = await (await handler?.handle(request))?.json();
+      if (id === 'imedia') expect(data).toMatchObject({ errorCode: '000', referentId: expect.any(String) });
+      else if (id === 'ruach-sms')
+        expect(data).toMatchObject({ ErrorCode: 0, Data: [{ MessageId: expect.any(String) }] });
+      else expect(data).toMatchObject({ id: expect.any(String) });
+    });
+  }
+});

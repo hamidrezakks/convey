@@ -9,7 +9,7 @@ const lines = [
   '',
   'Select a provider for setup steps, credential keys and a code example. Infobip shares one registration ID across email and SMS. Registering the second channel updates the same record.',
   '',
-  '**Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. **Disabled** adapters reject native sends. Live delivery remains unverified for every entry.',
+  '**Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. Live delivery remains unverified for every entry.',
 ];
 for (const group of ['Email', 'SMS', 'WhatsApp', 'Push', 'Chat', 'Tools']) {
   const rows = providers.filter((p) => p.group === group);

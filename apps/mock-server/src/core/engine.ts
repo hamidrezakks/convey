@@ -184,7 +184,7 @@ export async function dispatchMockRequest(req: Request): Promise<Response> {
   });
 
   // 7. Trigger async webhook callback if response succeeded
-  if (response.status >= 200 && response.status < 300) {
+  if (handler.supportsReceipts !== false && response.status >= 200 && response.status < 300) {
     const messageId =
       (responseData as { id?: string; MessageId?: string; sid?: string; messageId?: string })?.id ||
       (responseData as { MessageId?: string })?.MessageId ||

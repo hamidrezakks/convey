@@ -1,6 +1,6 @@
 # Convey Provider Capabilities & Integration Matrix
 
-The catalog contains 88 module entries. Native implementation and verification status vary; 3 incomplete SMS implementations are disabled. See the authoritative [provider audit matrix](provider-porting-matrix.md) before enabling a provider.
+The catalog contains 88 module entries. All accept configuration. Live verification remains pending. See the authoritative [provider audit matrix](provider-porting-matrix.md) before enabling a provider.
 
 Modules implement the shared TypeScript adapter interface. Mock fixtures test local behavior only. Webhook ingestion uses the trusted gateway signature contract in [security.md](security.md); native cryptographic verification is not implemented for every vendor.
 
@@ -90,18 +90,18 @@ Modules implement the shared TypeScript adapter interface. Mock fixtures test lo
 | `bulk-sms` | BulkSMS | REST API | ✅ Basic Auth | Global |
 | `burst-sms` | Burst SMS | Kudosity TransmitSMS send-sms.json | Unsupported | Australia / APAC |
 | `cm-telecom` | CM.com | CM.com Business Messaging v1.0 | Unsupported | Europe / Global |
-| `eazy-sms` | Eazy SMS | Disabled | Unsupported | Middle East |
+| `eazy-sms` | Eazy SMS | Spotler Message API v3 (Eazy SMS) | Unsupported | Account dependent |
 | `firetext` | Firetext | REST API | ✅ Token Auth | United Kingdom |
 | `forty-six-elks`| 46elks | REST API | ✅ Basic Auth | Europe / Nordics |
 | `generic-sms` | Generic HTTP SMS | Custom HTTP POST | ✅ HMAC / Secret | Configurable |
-| `imedia` | iMedia | Disabled | Unsupported | Middle East |
+| `imedia` | iMedia | iMedia Mobile Branding SMSBrandname SendSMS | Unsupported | Vietnam |
 | `isend-sms` | iSend SMS | iSendSMS messages v1 | Unsupported | Latin America |
 | `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Unsupported | France / Europe |
 | `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Unsupported | Self-hosted SMS Gateway |
 | `maqsam` | Maqsam | Maqsam SMS v2 | Unsupported | Middle East |
 | `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Unsupported | Middle East / India |
 | `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Unsupported | North America |
-| `ruach-sms` | Ruach SMS | Disabled | Unsupported | Africa |
+| `ruach-sms` | Ruach SMS | Ruach Notify SendSMS v2 | Unsupported | Nigeria |
 | `sendchamp` | Sendchamp | Sendchamp SMS v1 | Unsupported | Africa |
 | `simpletexting` | SimpleTexting | SimpleTexting v2 messages | Unsupported | North America |
 | `sms-central` | SMS Central | SMS Central Australia v3.0 | Unsupported | Australia |

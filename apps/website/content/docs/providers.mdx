@@ -1,6 +1,6 @@
 ---
 title: Provider Catalog & Readiness
-description: Provider configuration, disabled adapter gates, offline contract coverage, and live-certification boundaries.
+description: Provider configuration, setup requirements, offline contract coverage, and live-certification boundaries.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -11,14 +11,14 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 Convey separates provider integration boundaries from delivery readiness so teams can configure encrypted credentials and route messages safely without accidentally enabling unverified transports.
 
 <Callout type="info" title="Adapter readiness gates (Pre-release)">
-  Offline tests cover Resend, Twilio and 17 outbound SMS adapters. Eazy SMS, iMedia and Ruach SMS remain disabled pending vendor API details. Verify delivery with your own account before routing production traffic.
+  Offline tests cover Resend, Twilio and 20 additional outbound SMS adapters. All 88 integrations are available for configuration. Verify delivery with your own account before routing production traffic.
 </Callout>
 
 ## Provider directory
 
 Select a provider for setup steps, credential keys and a code example. Infobip shares one registration ID across email and SMS. Registering the second channel updates the same record.
 
-**Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. **Disabled** adapters reject native sends. Live delivery remains unverified for every entry.
+**Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. Live delivery remains unverified for every entry.
 
 ### Email (20)
 
@@ -62,11 +62,11 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 | [Clickatell REST API](/docs/integrations/clickatell) | `SMS` / `clickatell` | Offline tested | REST API Key |
 | [ClickSend SMS](/docs/integrations/clicksend) | `SMS` / `clicksend` | Unverified | Username, API Key, From Sender ID |
 | [CM.com Mobile Messaging](/docs/integrations/cm-telecom) | `SMS` / `cm-telecom` | Offline tested | Product Token, Sender Name / Number |
-| [Eazy SMS MENA](/docs/integrations/eazy-sms) | `SMS` / `eazy-sms` | Disabled | API Key, Sender ID |
+| [Eazy SMS (Spotler Message)](/docs/integrations/eazy-sms) | `SMS` / `eazy-sms` | Offline tested | API Key, SMS channel ID |
 | [Firetext UK SMS](/docs/integrations/firetext) | `SMS` / `firetext` | Unverified | API Key, From Name |
 | [Generic HTTP SMS Gateway](/docs/integrations/generic-sms) | `SMS` / `generic-sms` | Unverified | Gateway Endpoint URL, Auth Token / Header, Default Sender ID |
 | [Gupshup Enterprise Messaging](/docs/integrations/gupshup) | `SMS` / `gupshup` | Offline tested | User ID, Password, Mask / Sender Name |
-| [iMedia SMS](/docs/integrations/imedia) | `SMS` / `imedia` | Disabled | Username, Password, Sender ID |
+| [iMedia SMS](/docs/integrations/imedia) | `SMS` / `imedia` | Offline tested | API token, Sender ID |
 | [Infobip SMS](/docs/integrations/infobip-sms) | `SMS` / `infobip` | Unverified | API key, Base URL |
 | [iSend SMS](/docs/integrations/isend-sms) | `SMS` / `isend-sms` | Offline tested | API Key, Sender record ID |
 | [iSendPro Telecom France](/docs/integrations/isendpro-sms) | `SMS` / `isendpro-sms` | Offline tested | API Key, Sender ID |
@@ -76,7 +76,7 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 | [MobiShastra Technologies](/docs/integrations/mobishastra) | `SMS` / `mobishastra` | Offline tested | Username, Password, Sender ID |
 | [Plivo SMS Platform](/docs/integrations/plivo) | `SMS` / `plivo` | Unverified | Auth ID, Auth Token, From Number |
 | [RingCentral Cloud Messaging](/docs/integrations/ring-central) | `SMS` / `ring-central` | Offline tested | Client ID, Client Secret, Server URL, JWT Auth Token, From Number |
-| [Ruach SMS](/docs/integrations/ruach-sms) | `SMS` / `ruach-sms` | Disabled | API Key, Sender ID |
+| [Ruach SMS](/docs/integrations/ruach-sms) | `SMS` / `ruach-sms` | Offline tested | API Key, Client ID, Sender ID |
 | [Sendchamp Messaging](/docs/integrations/sendchamp) | `SMS` / `sendchamp` | Offline tested | Public Key, Route ID (dnd/non_dnd), Sender Name |
 | [SimpleTexting Business SMS](/docs/integrations/simpletexting) | `SMS` / `simpletexting` | Offline tested | API Key, From Number |
 | [Sinch Global SMS](/docs/integrations/sinch) | `SMS` / `sinch` | Unverified | Service Plan ID, API Token, From Number / Originator |
@@ -143,7 +143,7 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 Keep three kinds of information separate:
 
 - **Adapter declarations:** Implemented request/response transformers and declared capability flags.
-- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The additional 17 SMS integrations support single-recipient text submission only. Their tests confirm that inbound receipts are disabled.
+- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The additional 20 SMS integrations support single-recipient text submission only. Their tests confirm that inbound receipts are disabled.
 - **Live certification:** Designated vendor accounts and approved recipients, observed delivery receipts, and pricing reconciled against vendor records. Mock fixtures do not satisfy this stage.
 
 The [capability matrix](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-capability-matrix.md) and [porting audit](https://github.com/hamidrezakks/convey/blob/main/docs/provider-porting-matrix.md) record declarations and implementation gaps. The [certification gates](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-certification.md) define what evidence is needed. `provider-certification-evidence.json` tracks vendor-specific evidence for removing an adapter from the unavailable cohort; generic adapter-shape tests do not meet that gate.
