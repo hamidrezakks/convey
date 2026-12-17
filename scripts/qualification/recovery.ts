@@ -43,7 +43,23 @@ try {
   let ready = false;
   for (let attempt = 0; attempt < 60; attempt++) {
     try {
-      await run(['docker', 'exec', name, 'pg_isready', '-U', 'convey_test', '-d', 'source_test']);
+      // The image starts a socket-only server during initdb, before creating source_test.
+      await run([
+        'docker',
+        'exec',
+        name,
+        'psql',
+        '-X',
+        '-w',
+        '-h',
+        '127.0.0.1',
+        '-U',
+        'convey_test',
+        '-d',
+        'source_test',
+        '-c',
+        'SELECT 1',
+      ]);
       ready = true;
       break;
     } catch {
