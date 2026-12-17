@@ -40,3 +40,11 @@ for (const file of await readdir(new URL('./content/docs/', import.meta.url))) {
     assert.ok(markdown.includes(`**${label}**`), label);
   }
 }
+
+const providerResults = await staticClient().search('pagerduty');
+assert.ok(providerResults.some(({ url }) => url === '/docs/providers'));
+const directory = await read('llms/providers.md');
+for (const channel of ['EMAIL', 'SMS']) {
+  assert.ok(directory.includes(`\`${channel}\` / \`infobip\``));
+}
+assert.match(directory, /`unifonic` \| Disabled/);

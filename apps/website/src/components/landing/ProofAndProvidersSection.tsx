@@ -1,52 +1,28 @@
 'use client';
 
-import { ArrowUpRight, Lock, Search } from 'lucide-react';
+import { ArrowUpRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
+import type { WebsiteProvider } from '@/lib/providers';
 import { Badge } from '../ui/Badge';
 
-interface ProviderItem {
-  id: string;
-  name: string;
-  channel: 'email' | 'sms' | 'whatsapp' | 'push' | 'chat';
-  authType: string;
-  tier: 'Contract-tested' | 'Catalog';
-}
+const pageSize = 12;
 
-const PROVIDERS: ProviderItem[] = [
-  { id: 'resend', name: 'Resend', channel: 'email', authType: 'API Key', tier: 'Contract-tested' },
-  { id: 'twilio', name: 'Twilio SMS', channel: 'sms', authType: 'Basic SID / Token', tier: 'Contract-tested' },
-  { id: 'ses', name: 'AWS SES v2', channel: 'email', authType: 'IAM SigV4', tier: 'Catalog' },
-  { id: 'sendgrid', name: 'Twilio SendGrid', channel: 'email', authType: 'Bearer Token', tier: 'Catalog' },
-  { id: 'postmark', name: 'Postmark', channel: 'email', authType: 'Server Token', tier: 'Catalog' },
-  { id: 'mailgun', name: 'Mailgun', channel: 'email', authType: 'Basic Auth', tier: 'Catalog' },
-  { id: 'nexmo', name: 'Vonage (Nexmo)', channel: 'sms', authType: 'API Key / Secret', tier: 'Catalog' },
-  { id: 'plivo', name: 'Plivo SMS', channel: 'sms', authType: 'Auth ID / Token', tier: 'Catalog' },
-  {
-    id: 'whatsapp-business',
-    name: 'Meta WhatsApp Cloud',
-    channel: 'whatsapp',
-    authType: 'Graph Bearer',
-    tier: 'Catalog',
-  },
-  { id: 'fcm', name: 'Firebase FCM v1', channel: 'push', authType: 'Service Account', tier: 'Catalog' },
-  { id: 'apns', name: 'Apple APNs', channel: 'push', authType: 'JWT Token (P8)', tier: 'Catalog' },
-  { id: 'slack', name: 'Slack', channel: 'chat', authType: 'OAuth2 Bot Token', tier: 'Catalog' },
-  { id: 'discord', name: 'Discord Webhooks', channel: 'chat', authType: 'Webhook Token', tier: 'Catalog' },
-  { id: 'telegram', name: 'Telegram Bot API', channel: 'chat', authType: 'Bot Token', tier: 'Catalog' },
-];
-
-export function ProofAndProvidersSection() {
+export function ProofAndProvidersSection({ providers }: { providers: WebsiteProvider[] }) {
+  const [limit, setLimit] = useState(pageSize);
+  const [status, setStatus] = useState('All statuses');
+  const channels = ['All', 'Email', 'SMS', 'WhatsApp', 'Push', 'Chat', 'Tools'];
   const searchId = useId();
-  const [activeChannel, setActiveChannel] = useState<string>('all');
+  const [activeChannel, setActiveChannel] = useState('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showMicroBench, setShowMicroBench] = useState<boolean>(false);
 
-  const filtered = PROVIDERS.filter((p) => {
-    const q = searchQuery.toLowerCase();
-    const matchesChannel = activeChannel === 'all' || p.channel === activeChannel;
-    const matchesSearch = p.name.toLowerCase().includes(q) || p.id.includes(q) || p.authType.toLowerCase().includes(q);
-    return matchesChannel && matchesSearch;
+  const terms = searchQuery.trim().toLowerCase().split(/\s+/);
+  const filtered = providers.filter((p) => {
+    if (activeChannel !== 'All' && activeChannel !== p.group) return false;
+    if (status !== 'All statuses' && status !== p.status) return false;
+    const text = [p.name, p.id, p.channel, p.group, ...p.fields].join(' ').toLowerCase();
+    return terms.every((term) => text.includes(term));
   });
 
   return (
@@ -185,14 +161,15 @@ export function ProofAndProvidersSection() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
               <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-blue-600 font-semibold">
-                Readiness-Gated Adapter Registry
+                Provider directory
               </div>
               <h3 className="text-xl sm:text-3xl font-extrabold text-zinc-950 font-display tracking-[-0.03em]">
-                Encrypted Provider Credentials with Strict Certification Gates
+                {providers.length} provider integrations
               </h3>
               <p className="text-xs sm:text-sm text-zinc-600">
-                Resend and Twilio hold focused offline contract suites; 20 incomplete native adapters stay safely
-                disabled until vendor-verified.
+                Resend and Twilio have passed offline contract tests.{' '}
+                {providers.filter((p) => p.status === 'Disabled').length} SMS adapters are disabled. Verify live
+                delivery with your own account before production use.
               </p>
             </div>
 
@@ -205,78 +182,118 @@ export function ProofAndProvidersSection() {
             </Link>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div
-              role="tablist"
+          <div className="flex flex-wrap items-center gap-3">
+            <fieldset
               aria-label="Filter providers by channel"
-              className="flex flex-wrap items-center gap-1 p-1 bg-white rounded-xl border border-zinc-200"
+              className="min-w-0 flex flex-wrap gap-1 rounded-xl border border-zinc-200 bg-white p-1"
             >
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'email', label: 'Email' },
-                { id: 'sms', label: 'SMS' },
-                { id: 'whatsapp', label: 'WhatsApp' },
-                { id: 'push', label: 'Push' },
-                { id: 'chat', label: 'Chat' },
-              ].map((tab) => (
+              {channels.map((channel) => (
                 <button
-                  key={tab.id}
+                  key={channel}
                   type="button"
-                  role="tab"
-                  aria-selected={activeChannel === tab.id}
-                  onClick={() => setActiveChannel(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer min-h-[32px] ${
-                    activeChannel === tab.id
-                      ? 'bg-zinc-950 text-white font-semibold'
-                      : 'text-zinc-600 hover:text-zinc-950'
-                  }`}
+                  aria-pressed={activeChannel === channel}
+                  onClick={() => {
+                    setActiveChannel(channel);
+                    setLimit(pageSize);
+                  }}
+                  className={`px-3 py-2 rounded-lg text-xs font-medium cursor-pointer ${activeChannel === channel ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
                 >
-                  {tab.label}
+                  {channel}
                 </button>
               ))}
-            </div>
-
-            <div className="relative w-full sm:w-64">
+            </fieldset>
+            <select
+              aria-label="Filter by readiness"
+              className="bg-white text-xs text-zinc-800 rounded-xl border border-zinc-200 p-2.5 sm:ml-auto"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setLimit(pageSize);
+              }}
+            >
+              {['All statuses', 'Offline tested', 'Unverified', 'Disabled'].map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+            <div className="relative grow sm:max-w-xs">
               <label htmlFor={searchId} className="sr-only">
-                Filter providers
+                Search providers
               </label>
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 id={searchId}
-                type="text"
+                type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter providers..."
-                className="w-full bg-white border border-zinc-200 rounded-xl pl-9 pr-4 py-2 text-xs text-zinc-900 placeholder-zinc-400"
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setLimit(pageSize);
+                }}
+                placeholder="Search by name, ID or field"
+                className="w-full bg-white border border-zinc-200 rounded-xl pl-9 pr-3 py-2.5 text-xs text-zinc-900"
               />
             </div>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {filtered.map((provider) => (
-              <div
-                key={provider.id}
-                className="p-4 rounded-xl border border-zinc-200 bg-white hover:border-zinc-300 transition-colors space-y-2.5"
+          <div className="flex items-center justify-between text-xs text-zinc-600">
+            <span role="status">
+              {filtered.length
+                ? `Showing ${Math.min(limit, filtered.length)} of ${filtered.length} integrations`
+                : 'No integrations match these filters.'}
+            </span>
+            {(searchQuery || activeChannel !== 'All' || status !== 'All statuses') && (
+              <button
+                type="button"
+                className="text-blue-700 font-semibold cursor-pointer"
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveChannel('All');
+                  setStatus('All statuses');
+                  setLimit(pageSize);
+                }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-sm text-zinc-950">{provider.name}</div>
-                    <div className="text-[11px] font-mono uppercase text-zinc-500 mt-0.5">{provider.channel}</div>
-                  </div>
-                  <Badge variant={provider.tier === 'Contract-tested' ? 'success' : 'outline'} size="sm">
-                    {provider.tier}
+                Clear filters
+              </button>
+            )}
+          </div>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {filtered.slice(0, limit).map((provider) => (
+              <li
+                key={`${provider.channel}:${provider.id}`}
+                className="flex flex-col gap-3 p-4 rounded-xl border border-zinc-200 bg-white"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase text-zinc-500">{provider.channel}</span>
+                  <Badge
+                    variant={
+                      provider.status === 'Disabled'
+                        ? 'warning'
+                        : provider.status === 'Offline tested'
+                          ? 'success'
+                          : 'outline'
+                    }
+                    size="sm"
+                  >
+                    {provider.status}
                   </Badge>
                 </div>
-                <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <Lock className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{provider.authType}</span>
-                  </span>
-                  <span>{provider.id}</span>
+                <div>
+                  <h4 className="font-bold text-sm text-zinc-950">{provider.name}</h4>
+                  <code className="text-xs text-blue-700">{provider.id}</code>
                 </div>
-              </div>
+                <p className="mt-auto pt-2 border-t border-zinc-100 text-xs leading-relaxed text-zinc-600">
+                  {provider.fields.join(' · ') || 'Optional configuration'}
+                </p>
+              </li>
             ))}
-          </div>
+          </ul>
+          {limit < filtered.length && (
+            <button
+              type="button"
+              className="block mx-auto bg-white rounded-xl px-5 py-2.5 border border-zinc-300 text-sm font-semibold text-zinc-900 hover:bg-zinc-50 cursor-pointer"
+              onClick={() => setLimit(filtered.length)}
+            >
+              Show all {filtered.length} integrations
+            </button>
+          )}
         </div>
       </div>
     </section>

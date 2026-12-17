@@ -8,6 +8,7 @@ import { PipelineSimulatorSection } from '@/components/landing/PipelineSimulator
 import { ProofAndProvidersSection } from '@/components/landing/ProofAndProvidersSection';
 import { Footer } from '@/components/layout/Footer';
 import { Navbar } from '@/components/layout/Navbar';
+import { providers } from '@/lib/providers';
 
 export default function HomePage() {
   return (
@@ -26,7 +27,7 @@ export default function HomePage() {
         <ConsoleShowcaseSection />
         <ApiStudioSection />
         <ComparisonSection />
-        <ProofAndProvidersSection />
+        <ProofAndProvidersSection providers={providers} />
         <FaqSection />
         <FinalCtaSection />
       </main>
