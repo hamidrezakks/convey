@@ -10,7 +10,7 @@
 [![SDKs](https://img.shields.io/badge/SDKs-TS%20%C2%B7%20Python%20%C2%B7%20Go-10b981?style=flat-square)](packages/sdk)
 [![Pre-release](https://img.shields.io/badge/Status-Pre--release-64748b?style=flat-square)](docs/operations/hardening-verification.md)
 
-[Website](https://convey.barnamekon.com/) · [Documentation](https://convey.barnamekon.com/docs) · [Quickstart](https://convey.barnamekon.com/docs/quickstart) · [4-Language Examples](https://convey.barnamekon.com/docs/examples) · [Channel Payloads](https://convey.barnamekon.com/docs/channel-examples)
+[Website](https://convey.kks.sh/) · [Documentation](https://convey.kks.sh/docs) · [Quickstart](https://convey.kks.sh/docs/quickstart) · [4-Language Examples](https://convey.kks.sh/docs/examples) · [Channel Payloads](https://convey.kks.sh/docs/channel-examples)
 
 Convey is a standalone communication service built with **Bun 1.4.5**, **Hono**, **PostgreSQL 18**, and **BullMQ**. It accepts messages durably in a single outbox transaction, encrypts recipient PII at rest, dispatches across provider adapters with declarative fallbacks, and ships with a React operator console, inbox/preferences plugins, TypeScript/Python/Go SDKs, and an optional Go recipient gateway.
 
@@ -101,7 +101,7 @@ flowchart LR
 
 ## Code Examples
 
-Every workflow below is documented across **cURL, TypeScript, Python, and Go** on the [website examples hub](https://convey.barnamekon.com/docs/examples) and [cookbook](https://convey.barnamekon.com/docs/cookbook).
+Every workflow below is documented across **cURL, TypeScript, Python, and Go** on the [website examples hub](https://convey.kks.sh/docs/examples) and [cookbook](https://convey.kks.sh/docs/cookbook).
 
 ### 1. Idempotent Critical OTP (`TypeScript — @convey/sdk`)
 
@@ -240,10 +240,10 @@ func webhookHandler(w http.ResponseWriter, r *http.Request) {
 ```
 
 Explore more guides:
-- [Core Examples (Go Gateway, OTP, Bulk 500, Timeline & Trace)](https://convey.barnamekon.com/docs/examples)
-- [All 7 Channel Payloads (Email, SMS, WhatsApp, FCM, APNs, Slack, Telegram)](https://convey.barnamekon.com/docs/channel-examples)
-- [Workflow Cookbook (Fallback, Cascade, Scheduling, Batches, DLQ Replay, Sandbox)](https://convey.barnamekon.com/docs/cookbook)
-- [Plugins Examples (In-App Inbox & RFC 8058 Preferences)](https://convey.barnamekon.com/docs/plugins-examples)
+- [Core Examples (Go Gateway, OTP, Bulk 500, Timeline & Trace)](https://convey.kks.sh/docs/examples)
+- [All 7 Channel Payloads (Email, SMS, WhatsApp, FCM, APNs, Slack, Telegram)](https://convey.kks.sh/docs/channel-examples)
+- [Workflow Cookbook (Fallback, Cascade, Scheduling, Batches, DLQ Replay, Sandbox)](https://convey.kks.sh/docs/cookbook)
+- [Plugins Examples (In-App Inbox & RFC 8058 Preferences)](https://convey.kks.sh/docs/plugins-examples)
 
 ---
 

@@ -10,8 +10,9 @@ const withMDX = createMDX();
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
-  output: 'standalone',
-  outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  ...(process.env.CONVEY_STATIC_EXPORT === '1'
+    ? { output: 'export', trailingSlash: true }
+    : { output: 'standalone', outputFileTracingRoot: path.resolve(__dirname, '../..') }),
   transpilePackages: ['@convey/shared'],
   webpack: (config) => {
     config.resolve.alias = {

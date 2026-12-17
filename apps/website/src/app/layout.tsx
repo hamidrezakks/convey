@@ -39,7 +39,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-fd-background text-fd-foreground antialiased selection:bg-blue-100 selection:text-blue-900 min-h-screen">
-        <RootProvider theme={{ enabled: true, defaultTheme: 'light' }}>{children}</RootProvider>
+        <RootProvider search={{ options: { type: 'static' } }} theme={{ enabled: true, defaultTheme: 'light' }}>
+          {children}
+        </RootProvider>
       </body>
     </html>
   );
