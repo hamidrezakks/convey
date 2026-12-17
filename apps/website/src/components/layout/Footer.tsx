@@ -64,6 +64,11 @@ export function Footer() {
                   Provider Catalog &amp; Readiness
                 </Link>
               </li>
+              <li>
+                <a href="/llms.txt" className="hover:text-zinc-950 transition-colors block py-0.5">
+                  LLM documentation
+                </a>
+              </li>
             </ul>
           </div>
 

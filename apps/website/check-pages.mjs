@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { staticClient } from 'fumadocs-core/search/client/orama-static';
 
 const output = new URL('./out/', import.meta.url);
@@ -20,3 +20,23 @@ assert.ok(
   results.some(({ url }) => url === '/docs/gateway'),
   'Gateway missing from static search',
 );
+
+const index = await read('llms.txt');
+const full = await read('llms-full.txt');
+assert.match(index, /^# Convey\n/);
+assert.match(index, /https:\/\/convey\.kks\.sh\/llms-full\.txt/);
+assert.doesNotMatch(full, /fumadocs-ui|<\/?(?:Tabs?|Cards?|Callout)\b|\]\(\/docs\//);
+const fences = (text) => text.match(/^```[^\n]*\n[\s\S]*?^```$/gm) ?? [];
+for (const file of await readdir(new URL('./content/docs/', import.meta.url))) {
+  if (!file.endsWith('.mdx')) continue;
+  const path = `llms/${file.slice(0, -1)}`;
+  assert.ok(index.includes(`(https://convey.kks.sh/${path})`), path);
+  const markdown = await read(path);
+  assert.match(markdown, /^# /);
+  assert.ok(full.includes(markdown), path);
+  const source = await readFile(new URL(`./content/docs/${file}`, import.meta.url), 'utf8');
+  assert.deepEqual(fences(markdown), fences(source), path);
+  for (const [, label] of source.matchAll(/<Tab value="([^"]+)">/g)) {
+    assert.ok(markdown.includes(`**${label}**`), label);
+  }
+}
