@@ -16,7 +16,7 @@ Convey separates provider integration boundaries from delivery readiness so team
 
 ## Provider directory
 
-Use the channel and provider ID together. Infobip shares one ID across email and SMS. The fields below are setup labels. For exact configuration keys, check the adapter configuration type.
+Select a provider for setup steps, credential keys and a code example. Infobip shares one registration ID across email and SMS. Registering the second channel updates the same record.
 
 **Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. **Disabled** adapters reject native sends. Live delivery remains unverified for every entry.
 
@@ -24,119 +24,119 @@ Use the channel and provider ID together. Infobip shares one ID across email and
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| Amazon Simple Email Service (SES v2) | `EMAIL` / `ses` | Unverified | AWS Region, AWS Access Key ID, AWS Secret Access Key, Verified Sender Email |
-| Anypost Gateway | `EMAIL` / `anypost` | Unverified | API Key / Bearer Token, Gateway Endpoint URL, From Email |
-| Braze Customer Engagement Email | `EMAIL` / `braze` | Unverified | REST API Key, REST Endpoint URL, App ID |
-| Brevo (formerly Sendinblue) | `EMAIL` / `brevo` | Unverified | v3 API Key, Sender Email |
-| EmailJS Serverless | `EMAIL` / `emailjs` | Unverified | Service ID, Template ID, Public Key / User ID |
-| Generic Email Webhook Relay | `EMAIL` / `email-webhook` | Unverified | Webhook Endpoint URL |
-| Generic SMTP Mail Relay | `EMAIL` / `nodemailer` | Unverified | SMTP Host, SMTP Port, Default From Email |
-| Infobip Email | `EMAIL` / `infobip` | Unverified | API Key, Base URL, From Email |
-| Mailchimp Transactional (Mandrill) | `EMAIL` / `mandrill` | Unverified | API Key, Sender Email |
-| MailerSend | `EMAIL` / `mailersend` | Unverified | API Token, Sender Email |
-| Mailgun by Sinch | `EMAIL` / `mailgun` | Unverified | API Key, Sending Domain, From Email |
-| Mailjet by Sinch | `EMAIL` / `mailjet` | Unverified | API Key (Public), Secret Key, Sender Email |
-| Mailtrap Email Delivery & Sandbox | `EMAIL` / `mailtrap` | Unverified | API Token, From Email |
-| Microsoft 365 Exchange (Graph API) | `EMAIL` / `outlook365` | Unverified | Azure Tenant ID, App Client ID, Client Secret, Sender User ID / Email |
-| Netcore Email (Pepipost) | `EMAIL` / `netcore` | Unverified | API Key, From Email |
-| Plunk Open-Source Email | `EMAIL` / `plunk` | Unverified | Secret API Key, Sender Email |
-| Postmark by ActiveCampaign | `EMAIL` / `postmark` | Unverified | Server API Token, Sender Email Address |
-| Resend | `EMAIL` / `resend` | Offline tested | API Key, From Email Address |
-| SendGrid Email API | `EMAIL` / `sendgrid` | Unverified | API Key, Default From Email |
-| SparkPost (MessageBird) | `EMAIL` / `sparkpost` | Unverified | API Key, From Email |
+| [Amazon Simple Email Service (SES v2)](/docs/integrations/ses) | `EMAIL` / `ses` | Unverified | AWS Region, AWS Access Key ID, AWS Secret Access Key, Verified Sender Email |
+| [Anypost Gateway](/docs/integrations/anypost) | `EMAIL` / `anypost` | Unverified | API Key / Bearer Token, Gateway Endpoint URL, From Email |
+| [Braze Customer Engagement Email](/docs/integrations/braze) | `EMAIL` / `braze` | Unverified | REST API Key, REST Endpoint URL, App ID |
+| [Brevo (formerly Sendinblue)](/docs/integrations/brevo) | `EMAIL` / `brevo` | Unverified | v3 API Key, Sender Email |
+| [EmailJS Serverless](/docs/integrations/emailjs) | `EMAIL` / `emailjs` | Unverified | Service ID, Template ID, Public Key / User ID |
+| [Generic Email Webhook Relay](/docs/integrations/email-webhook) | `EMAIL` / `email-webhook` | Unverified | Webhook Endpoint URL |
+| [Generic SMTP Mail Relay](/docs/integrations/nodemailer) | `EMAIL` / `nodemailer` | Unverified | SMTP Host, SMTP Port, Default From Email |
+| [Infobip Email](/docs/integrations/infobip-email) | `EMAIL` / `infobip` | Unverified | API Key, Base URL, From Email |
+| [Mailchimp Transactional (Mandrill)](/docs/integrations/mandrill) | `EMAIL` / `mandrill` | Unverified | API Key, Sender Email |
+| [MailerSend](/docs/integrations/mailersend) | `EMAIL` / `mailersend` | Unverified | API Token, Sender Email |
+| [Mailgun by Sinch](/docs/integrations/mailgun) | `EMAIL` / `mailgun` | Unverified | API Key, Sending Domain, From Email |
+| [Mailjet by Sinch](/docs/integrations/mailjet) | `EMAIL` / `mailjet` | Unverified | API Key (Public), Secret Key, Sender Email |
+| [Mailtrap Email Delivery & Sandbox](/docs/integrations/mailtrap) | `EMAIL` / `mailtrap` | Unverified | API Token, From Email |
+| [Microsoft 365 Exchange (Graph API)](/docs/integrations/outlook365) | `EMAIL` / `outlook365` | Unverified | Azure Tenant ID, App Client ID, Client Secret, Sender User ID / Email |
+| [Netcore Email (Pepipost)](/docs/integrations/netcore) | `EMAIL` / `netcore` | Unverified | API Key, From Email |
+| [Plunk Open-Source Email](/docs/integrations/plunk) | `EMAIL` / `plunk` | Unverified | Secret API Key, Sender Email |
+| [Postmark by ActiveCampaign](/docs/integrations/postmark) | `EMAIL` / `postmark` | Unverified | Server API Token, Sender Email Address |
+| [Resend](/docs/integrations/resend) | `EMAIL` / `resend` | Offline tested | API Key, From Email Address |
+| [SendGrid Email API](/docs/integrations/sendgrid) | `EMAIL` / `sendgrid` | Unverified | API Key, Default From Email |
+| [SparkPost (MessageBird)](/docs/integrations/sparkpost) | `EMAIL` / `sparkpost` | Unverified | API Key, From Email |
 
 ### SMS (39)
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| 46elks Nordic Telephony | `SMS` / `forty-six-elks` | Unverified | API Username, API Password, Sender Name |
-| Africa's Talking SMS | `SMS` / `africas-talking` | Unverified | Username, API Key |
-| Afro SMS | `SMS` / `afro-sms` | Disabled | API Token, Sender ID |
-| Amazon Simple Notification Service (SNS SMS) | `SMS` / `sns` | Unverified | AWS Region, AWS Access Key ID, AWS Secret Access Key |
-| Azure Communication Services SMS | `SMS` / `azure-sms` | Unverified | Connection String, Purchased Toll-Free Number |
-| Bandwidth Voice & SMS | `SMS` / `bandwidth` | Unverified | Account ID, API Username, API Password, Application ID, From Number |
-| Brevo SMS (Sendinblue) | `SMS` / `brevo-sms` | Unverified | API Key, Sender Name |
-| BulkSMS Gateway | `SMS` / `bulk-sms` | Unverified | Token ID, Token Secret |
-| Burst SMS | `SMS` / `burst-sms` | Disabled | API Key, API Secret |
-| Cequens SMS Gateway | `SMS` / `cequens` | Unverified | API Key, Sender Name |
-| Clickatell REST API | `SMS` / `clickatell` | Disabled | REST API Key |
-| ClickSend SMS | `SMS` / `clicksend` | Unverified | Username, API Key, From Sender ID |
-| CM.com Mobile Messaging | `SMS` / `cm-telecom` | Disabled | Product Token, Sender Name / Number |
-| Eazy SMS MENA | `SMS` / `eazy-sms` | Disabled | API Key, Sender ID |
-| Firetext UK SMS | `SMS` / `firetext` | Unverified | API Key, From Name |
-| Generic HTTP SMS Gateway | `SMS` / `generic-sms` | Unverified | Gateway Endpoint URL, Default Sender ID |
-| Gupshup Enterprise Messaging | `SMS` / `gupshup` | Disabled | User ID, Password, Mask / Sender Name |
-| iMedia SMS | `SMS` / `imedia` | Disabled | Username, Password, Sender ID |
-| Infobip SMS | `SMS` / `infobip` | Unverified | API key, Base URL |
-| iSend SMS | `SMS` / `isend-sms` | Disabled | API Key, Sender ID |
-| iSendPro Telecom France | `SMS` / `isendpro-sms` | Disabled | API Key, Sender ID |
-| Kannel Open-Source WAP/SMS Gateway | `SMS` / `kannel` | Disabled | Kannel CGI URL, Kannel Username, Kannel Password, Sender Number / Shortcode |
-| Maqsam Cloud Telephony | `SMS` / `maqsam` | Disabled | Access Key ID, Access Secret, Sender ID |
-| MessageBird (Bird) | `SMS` / `messagebird` | Unverified | Access Key, Originator / Sender |
-| MobiShastra Technologies | `SMS` / `mobishastra` | Disabled | Username, Password, Sender ID |
-| Plivo SMS Platform | `SMS` / `plivo` | Unverified | Auth ID, Auth Token, From Number |
-| RingCentral Cloud Messaging | `SMS` / `ring-central` | Disabled | Client ID, Client Secret, Server URL, JWT Auth Token, From Number |
-| Ruach SMS | `SMS` / `ruach-sms` | Disabled | API Key, Sender ID |
-| Sendchamp Messaging | `SMS` / `sendchamp` | Disabled | Public Key, Route ID (dnd/non_dnd), Sender Name |
-| SimpleTexting Business SMS | `SMS` / `simpletexting` | Disabled | API Key, From Number |
-| Sinch Global SMS | `SMS` / `sinch` | Unverified | Service Plan ID, API Token, From Number / Originator |
-| SMS Central Australia | `SMS` / `sms-central` | Disabled | Username, Password, From Originator |
-| sms77.io Telecom Germany | `SMS` / `sms77` | Unverified | API Key, From Sender ID |
-| smsmode Telecom France | `SMS` / `smsmode` | Disabled | Access Token, Sender ID |
-| Telnyx Wireless & SMS | `SMS` / `telnyx` | Unverified | API v2 Key, From Number |
-| Termii Messaging Platform | `SMS` / `termii` | Disabled | API Key, Sender ID |
-| Twilio SMS & Messaging | `SMS` / `twilio` | Offline tested | Account SID, Auth Token, From Phone Number / Messaging SID |
-| Unifonic Communications Platform | `SMS` / `unifonic` | Disabled | App SID, Sender ID |
-| Vonage (formerly Nexmo) | `SMS` / `nexmo` | Unverified | API Key, API Secret, Sender ID / From Number |
+| [46elks Nordic Telephony](/docs/integrations/forty-six-elks) | `SMS` / `forty-six-elks` | Unverified | API Username, API Password, Sender Name |
+| [Africa's Talking SMS](/docs/integrations/africas-talking) | `SMS` / `africas-talking` | Unverified | Username, API Key |
+| [Afro SMS](/docs/integrations/afro-sms) | `SMS` / `afro-sms` | Disabled | API Token, Sender ID |
+| [Amazon Simple Notification Service (SNS SMS)](/docs/integrations/sns) | `SMS` / `sns` | Unverified | AWS Region, AWS Access Key ID, AWS Secret Access Key |
+| [Azure Communication Services SMS](/docs/integrations/azure-sms) | `SMS` / `azure-sms` | Unverified | Connection String, Purchased Toll-Free Number |
+| [Bandwidth Voice & SMS](/docs/integrations/bandwidth) | `SMS` / `bandwidth` | Unverified | Account ID, API Username, API Password, Application ID, From Number |
+| [Brevo SMS (Sendinblue)](/docs/integrations/brevo-sms) | `SMS` / `brevo-sms` | Unverified | API Key, Sender Name |
+| [BulkSMS Gateway](/docs/integrations/bulk-sms) | `SMS` / `bulk-sms` | Unverified | Token ID, Token Secret |
+| [Burst SMS](/docs/integrations/burst-sms) | `SMS` / `burst-sms` | Disabled | API Key, API Secret |
+| [Cequens SMS Gateway](/docs/integrations/cequens) | `SMS` / `cequens` | Unverified | API Key, Sender Name |
+| [Clickatell REST API](/docs/integrations/clickatell) | `SMS` / `clickatell` | Disabled | REST API Key |
+| [ClickSend SMS](/docs/integrations/clicksend) | `SMS` / `clicksend` | Unverified | Username, API Key, From Sender ID |
+| [CM.com Mobile Messaging](/docs/integrations/cm-telecom) | `SMS` / `cm-telecom` | Disabled | Product Token, Sender Name / Number |
+| [Eazy SMS MENA](/docs/integrations/eazy-sms) | `SMS` / `eazy-sms` | Disabled | API Key, Sender ID |
+| [Firetext UK SMS](/docs/integrations/firetext) | `SMS` / `firetext` | Unverified | API Key, From Name |
+| [Generic HTTP SMS Gateway](/docs/integrations/generic-sms) | `SMS` / `generic-sms` | Unverified | Gateway Endpoint URL, Auth Token / Header, Default Sender ID |
+| [Gupshup Enterprise Messaging](/docs/integrations/gupshup) | `SMS` / `gupshup` | Disabled | User ID, Password, Mask / Sender Name |
+| [iMedia SMS](/docs/integrations/imedia) | `SMS` / `imedia` | Disabled | Username, Password, Sender ID |
+| [Infobip SMS](/docs/integrations/infobip-sms) | `SMS` / `infobip` | Unverified | API key, Base URL |
+| [iSend SMS](/docs/integrations/isend-sms) | `SMS` / `isend-sms` | Disabled | API Key, Sender ID |
+| [iSendPro Telecom France](/docs/integrations/isendpro-sms) | `SMS` / `isendpro-sms` | Disabled | API Key, Sender ID |
+| [Kannel Open-Source WAP/SMS Gateway](/docs/integrations/kannel) | `SMS` / `kannel` | Disabled | Kannel CGI URL, Kannel Username, Kannel Password, Sender Number / Shortcode |
+| [Maqsam Cloud Telephony](/docs/integrations/maqsam) | `SMS` / `maqsam` | Disabled | Access Key ID, Access Secret, Sender ID |
+| [MessageBird (Bird)](/docs/integrations/messagebird) | `SMS` / `messagebird` | Unverified | Access Key, Originator / Sender |
+| [MobiShastra Technologies](/docs/integrations/mobishastra) | `SMS` / `mobishastra` | Disabled | Username, Password, Sender ID |
+| [Plivo SMS Platform](/docs/integrations/plivo) | `SMS` / `plivo` | Unverified | Auth ID, Auth Token, From Number |
+| [RingCentral Cloud Messaging](/docs/integrations/ring-central) | `SMS` / `ring-central` | Disabled | Client ID, Client Secret, Server URL, JWT Auth Token, From Number |
+| [Ruach SMS](/docs/integrations/ruach-sms) | `SMS` / `ruach-sms` | Disabled | API Key, Sender ID |
+| [Sendchamp Messaging](/docs/integrations/sendchamp) | `SMS` / `sendchamp` | Disabled | Public Key, Route ID (dnd/non_dnd), Sender Name |
+| [SimpleTexting Business SMS](/docs/integrations/simpletexting) | `SMS` / `simpletexting` | Disabled | API Key, From Number |
+| [Sinch Global SMS](/docs/integrations/sinch) | `SMS` / `sinch` | Unverified | Service Plan ID, API Token, From Number / Originator |
+| [SMS Central Australia](/docs/integrations/sms-central) | `SMS` / `sms-central` | Disabled | Username, Password, From Originator |
+| [sms77.io Telecom Germany](/docs/integrations/sms77) | `SMS` / `sms77` | Unverified | API Key, From Sender ID |
+| [smsmode Telecom France](/docs/integrations/smsmode) | `SMS` / `smsmode` | Disabled | Access Token, Sender ID |
+| [Telnyx Wireless & SMS](/docs/integrations/telnyx) | `SMS` / `telnyx` | Unverified | API v2 Key, From Number |
+| [Termii Messaging Platform](/docs/integrations/termii) | `SMS` / `termii` | Disabled | API Key, Sender ID |
+| [Twilio SMS & Messaging](/docs/integrations/twilio) | `SMS` / `twilio` | Offline tested | Account SID, Auth Token, From Phone Number / Messaging SID |
+| [Unifonic Communications Platform](/docs/integrations/unifonic) | `SMS` / `unifonic` | Disabled | App SID, Sender ID |
+| [Vonage (formerly Nexmo)](/docs/integrations/nexmo) | `SMS` / `nexmo` | Unverified | API Key, API Secret, Sender ID / From Number |
 
 ### WhatsApp (3)
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| Cequens WhatsApp Business | `WHATSAPP` / `cequens-whatsapp` | Unverified | API Key, Phone Number |
-| Meta WhatsApp Cloud API | `WHATSAPP` / `whatsapp-business` | Unverified | Phone Number ID, WABA ID, System User Permanent Access Token, Webhook Verify Token |
-| Twilio WhatsApp API | `WHATSAPP` / `twilio-whatsapp` | Unverified | Twilio Account SID, Twilio Auth Token, Twilio WhatsApp Sender |
+| [Cequens WhatsApp Business](/docs/integrations/cequens-whatsapp) | `WHATSAPP` / `cequens-whatsapp` | Unverified | API Key, Phone Number |
+| [Meta WhatsApp Cloud API](/docs/integrations/whatsapp-business) | `WHATSAPP` / `whatsapp-business` | Unverified | Phone Number ID, WABA ID, System User Permanent Access Token, Webhook Verify Token |
+| [Twilio WhatsApp API](/docs/integrations/twilio-whatsapp) | `WHATSAPP` / `twilio-whatsapp` | Unverified | Twilio Account SID, Twilio Auth Token, Twilio WhatsApp Sender |
 
 ### Push (8)
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| Appio Mobile Push Gateway | `PUSH` / `appio` | Unverified | API Key, App ID |
-| Apple Push Notification Service (APNs HTTP/2) | `PUSH` / `apns` | Unverified | APNs Key ID (10 chars), Apple Team ID, App Bundle Identifier, Private Key (.p8), Production APNs (true/false) |
-| Expo Push Notifications (React Native) | `PUSH` / `expo` | Unverified | Optional |
-| Firebase Cloud Messaging (FCM HTTP v1) | `PUSH` / `fcm` | Unverified | Firebase Project ID, Service Account JSON |
-| Generic Push Notification Webhook | `PUSH` / `push-webhook` | Unverified | Webhook Endpoint URL |
-| OneSignal Push & In-App | `PUSH` / `one-signal` | Unverified | OneSignal App ID, REST API Key |
-| Pusher Beams Push Notifications | `PUSH` / `pusher-beams` | Unverified | Instance ID, Secret Key |
-| Pushpad Web Push | `PUSH` / `pushpad` | Unverified | Project ID, Auth Token |
+| [Appio Mobile Push Gateway](/docs/integrations/appio) | `PUSH` / `appio` | Unverified | API Key, App ID |
+| [Apple Push Notification Service (APNs HTTP/2)](/docs/integrations/apns) | `PUSH` / `apns` | Unverified | APNs Key ID (10 chars), Apple Team ID, App Bundle Identifier, Private Key (.p8), Production APNs (true/false) |
+| [Expo Push Notifications (React Native)](/docs/integrations/expo) | `PUSH` / `expo` | Unverified | Expo Access Token (Optional) |
+| [Firebase Cloud Messaging (FCM HTTP v1)](/docs/integrations/fcm) | `PUSH` / `fcm` | Unverified | Firebase Project ID, Service Account JSON |
+| [Generic Push Notification Webhook](/docs/integrations/push-webhook) | `PUSH` / `push-webhook` | Unverified | Webhook Endpoint URL |
+| [OneSignal Push & In-App](/docs/integrations/one-signal) | `PUSH` / `one-signal` | Unverified | OneSignal App ID, REST API Key |
+| [Pusher Beams Push Notifications](/docs/integrations/pusher-beams) | `PUSH` / `pusher-beams` | Unverified | Instance ID, Secret Key |
+| [Pushpad Web Push](/docs/integrations/pushpad) | `PUSH` / `pushpad` | Unverified | Project ID, Auth Token |
 
 ### Chat (14)
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| Cisco Webex Teams | `CHAT` / `webex-messaging` | Unverified | Bot Access Token, Default Room ID |
-| Discord Webhook & Bot | `CHAT` / `discord` | Unverified | Discord Webhook URL |
-| Generic Chat & Messaging Webhook | `CHAT` / `chat-webhook` | Unverified | Webhook Endpoint URL |
-| Grafana OnCall Chat Alerts | `CHAT` / `grafana-on-call` | Unverified | OnCall Inbound Webhook URL |
-| LINE Messaging API | `CHAT` / `line` | Unverified | Channel Access Token (Long-lived), Channel Secret |
-| Mattermost Self-Hosted Chat | `CHAT` / `mattermost` | Unverified | Server URL, Bot Access Token / Webhook Secret, Default Channel ID |
-| Microsoft Teams Webhooks & Adaptive Cards | `CHAT` / `msteams` | Unverified | Incoming Webhook URL |
-| Rocket.Chat | `CHAT` / `rocket-chat` | Unverified | Server URL, User ID, Auth Token, Default Room / Channel |
-| Ryver Team Collaboration | `CHAT` / `ryver` | Unverified | Ryver Inbound Webhook URL |
-| Sendblue iMessage & SMS | `CHAT` / `sendblue` | Unverified | API Key ID, API Secret Key |
-| Slack API Bot & Block Kit | `SLACK` / `slack` | Unverified | Bot User OAuth Token, Default Channel ID |
-| Stream Chat Platform | `CHAT` / `getstream` | Unverified | API Key, API Secret, App ID |
-| Telegram Bot API | `CHAT` / `telegram` | Unverified | Telegram Bot Token |
-| Zulip Topic-Based Chat | `CHAT` / `zulip` | Unverified | Zulip Site URL, Bot Email Address, Bot API Key |
+| [Cisco Webex Teams](/docs/integrations/webex-messaging) | `CHAT` / `webex-messaging` | Unverified | Bot Access Token, Default Room ID |
+| [Discord Webhook & Bot](/docs/integrations/discord) | `CHAT` / `discord` | Unverified | Discord Webhook URL |
+| [Generic Chat & Messaging Webhook](/docs/integrations/chat-webhook) | `CHAT` / `chat-webhook` | Unverified | Webhook Endpoint URL |
+| [Grafana OnCall Chat Alerts](/docs/integrations/grafana-on-call) | `CHAT` / `grafana-on-call` | Unverified | OnCall Inbound Webhook URL |
+| [LINE Messaging API](/docs/integrations/line) | `CHAT` / `line` | Unverified | Channel Access Token (Long-lived), Channel Secret |
+| [Mattermost Self-Hosted Chat](/docs/integrations/mattermost) | `CHAT` / `mattermost` | Unverified | Server URL, Bot Access Token / Webhook Secret, Default Channel ID |
+| [Microsoft Teams Webhooks & Adaptive Cards](/docs/integrations/msteams) | `CHAT` / `msteams` | Unverified | Incoming Webhook URL |
+| [Rocket.Chat](/docs/integrations/rocket-chat) | `CHAT` / `rocket-chat` | Unverified | Server URL, User ID, Auth Token, Default Room / Channel |
+| [Ryver Team Collaboration](/docs/integrations/ryver) | `CHAT` / `ryver` | Unverified | Ryver Inbound Webhook URL |
+| [Sendblue iMessage & SMS](/docs/integrations/sendblue) | `CHAT` / `sendblue` | Unverified | API Key ID, API Secret Key |
+| [Slack API Bot & Block Kit](/docs/integrations/slack) | `SLACK` / `slack` | Unverified | Bot User OAuth Token, Default Channel ID |
+| [Stream Chat Platform](/docs/integrations/getstream) | `CHAT` / `getstream` | Unverified | API Key, API Secret, App ID |
+| [Telegram Bot API](/docs/integrations/telegram) | `CHAT` / `telegram` | Unverified | Telegram Bot Token |
+| [Zulip Topic-Based Chat](/docs/integrations/zulip) | `CHAT` / `zulip` | Unverified | Zulip Site URL, Bot Email Address, Bot API Key |
 
 ### Tools (4)
 
 | Provider | Channel and ID | Status | Setup fields |
 | --- | --- | --- | --- |
-| Generic Incident & Tool Webhook | `TOOL` / `tool-webhook` | Unverified | Target Webhook URL |
-| Grafana Alertmanager | `TOOL` / `grafana` | Unverified | Alertmanager Webhook URL |
-| Opsgenie by Atlassian | `TOOL` / `opsgenie` | Unverified | GenieKey / Integration Key |
-| PagerDuty Events API v2 | `TOOL` / `pagerduty` | Unverified | Routing Key / Integration Key |
+| [Generic Incident & Tool Webhook](/docs/integrations/tool-webhook) | `TOOL` / `tool-webhook` | Unverified | Target Webhook URL |
+| [Grafana Alertmanager](/docs/integrations/grafana) | `TOOL` / `grafana` | Unverified | Alertmanager Webhook URL |
+| [Opsgenie by Atlassian](/docs/integrations/opsgenie) | `TOOL` / `opsgenie` | Unverified | GenieKey / Integration Key |
+| [PagerDuty Events API v2](/docs/integrations/pagerduty) | `TOOL` / `pagerduty` | Unverified | Routing Key / Integration Key |
 
 ## Readiness Evidence
 

@@ -276,7 +276,11 @@ export function ProofAndProvidersSection({ providers }: { providers: WebsiteProv
                   </Badge>
                 </div>
                 <div>
-                  <h4 className="font-bold text-sm text-zinc-950">{provider.name}</h4>
+                  <h4 className="font-bold text-sm text-zinc-950">
+                    <Link className="hover:underline" href={`/docs/integrations/${provider.slug}`} prefetch={false}>
+                      {provider.name} →
+                    </Link>
+                  </h4>
                   <code className="text-xs text-blue-700">{provider.id}</code>
                 </div>
                 <p className="mt-auto pt-2 border-t border-zinc-100 text-xs leading-relaxed text-zinc-600">

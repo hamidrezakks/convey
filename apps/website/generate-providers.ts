@@ -7,7 +7,7 @@ const source = readFileSync(path, 'utf8');
 const lines = [
   '## Provider directory',
   '',
-  'Use the channel and provider ID together. Infobip shares one ID across email and SMS. The fields below are setup labels. For exact configuration keys, check the adapter configuration type.',
+  'Select a provider for setup steps, credential keys and a code example. Infobip shares one registration ID across email and SMS. Registering the second channel updates the same record.',
   '',
   '**Offline tested** marks focused contract suites. **Unverified** indicates an implementation without that qualification. **Disabled** adapters reject native sends. Live delivery remains unverified for every entry.',
 ];
@@ -21,7 +21,9 @@ for (const group of ['Email', 'SMS', 'WhatsApp', 'Push', 'Chat', 'Tools']) {
     '| --- | --- | --- | --- |',
   );
   for (const p of rows) {
-    lines.push(`| ${p.name} | \`${p.channel}\` / \`${p.id}\` | ${p.status} | ${p.fields.join(', ') || 'Optional'} |`);
+    lines.push(
+      `| [${p.name}](/docs/integrations/${p.slug}) | \`${p.channel}\` / \`${p.id}\` | ${p.status} | ${p.fields.join(', ') || 'Optional'} |`,
+    );
   }
 }
 const directory = lines.join('\n');

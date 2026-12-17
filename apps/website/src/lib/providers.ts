@@ -12,11 +12,15 @@ const groups = {
 
 // The shared configuration catalog is keyed by ID. The server also registers
 // Infobip's SMS adapter under the same ID as its email adapter.
+export function isRequired(key: string, required = false) {
+  return required || key === 'EXPO_ACCESS_TOKEN' || key === 'GENERIC_SMS_AUTH_TOKEN';
+}
+
 const entries = COMPLETE_88_PROVIDER_CATALOG.map(({ id, displayName, channel, requiredEnvVars }) => ({
   id,
   name: displayName,
   channel,
-  fields: requiredEnvVars.filter((field) => field.required).map((field) => field.label),
+  fields: requiredEnvVars.filter((field) => isRequired(field.key, field.required)).map((field) => field.label),
 }));
 if (!entries.some(({ id, channel }) => id === 'infobip' && channel === Channel.SMS)) {
   entries.push({ id: 'infobip', name: 'Infobip SMS', channel: Channel.SMS, fields: ['API key', 'Base URL'] });
@@ -25,6 +29,7 @@ if (!entries.some(({ id, channel }) => id === 'infobip' && channel === Channel.S
 export const providers = entries
   .map((entry) => ({
     ...entry,
+    slug: entry.id === 'infobip' ? `infobip-${entry.channel.toLowerCase()}` : entry.id,
     group: groups[entry.channel],
     status: isNativeProviderIncomplete(entry.id)
       ? 'Disabled'

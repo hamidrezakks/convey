@@ -9,12 +9,12 @@
   },
   "private": true,
   "scripts": {
-    "dev": "next dev --port 5174",
-    "build": "next build --webpack",
-    "build:pages": "CONVEY_STATIC_EXPORT=1 next build --webpack",
+    "dev": "bun generate-provider-guides.ts && next dev --port 5174",
+    "build": "bun generate-provider-guides.ts && next build --webpack",
+    "build:pages": "bun generate-provider-guides.ts && CONVEY_STATIC_EXPORT=1 next build --webpack",
     "start": "next start --port 5174",
     "preview": "next start --port 5174",
-    "generate": "fumadocs-mdx"
+    "generate": "bun generate-provider-guides.ts && fumadocs-mdx"
   },
   "dependencies": {
     "@convey/shared": "workspace:*",

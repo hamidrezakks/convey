@@ -27,9 +27,9 @@ assert.match(index, /^# Convey\n/);
 assert.match(index, /https:\/\/convey\.kks\.sh\/llms-full\.txt/);
 assert.doesNotMatch(full, /fumadocs-ui|<\/?(?:Tabs?|Cards?|Callout)\b|\]\(\/docs\//);
 const fences = (text) => text.match(/^```[^\n]*\n[\s\S]*?^```$/gm) ?? [];
-for (const file of await readdir(new URL('./content/docs/', import.meta.url))) {
+for (const file of await readdir(new URL('./content/docs/', import.meta.url), { recursive: true })) {
   if (!file.endsWith('.mdx')) continue;
-  const path = `llms/${file.slice(0, -1)}`;
+  const path = `llms/${file.slice(0, -1).replace('integrations/', 'integration-')}`;
   assert.ok(index.includes(`(https://convey.kks.sh/${path})`), path);
   const markdown = await read(path);
   const slug = file.slice(0, -4);
@@ -54,3 +54,28 @@ for (const channel of ['EMAIL', 'SMS']) {
   assert.ok(directory.includes(`\`${channel}\` / \`infobip\``));
 }
 assert.match(directory, /`unifonic` \| Disabled/);
+assert.ok(providerResults.some(({ url }) => url === '/docs/integrations/pagerduty'));
+const { providers } = await import('./src/lib/providers.ts');
+for (const p of providers) {
+  const file = `llms/integration-${p.slug}.md`;
+  assert.ok(directory.includes(`/${file})`), file);
+  const guide = await read(file);
+  if (p.status === 'Disabled') {
+    assert.ok(guide.includes(`isNativeProviderIncomplete("${p.id}")`), file);
+    assert.doesNotMatch(guide, /providers\/register/);
+    continue;
+  }
+  assert.ok(guide.includes(`providerId: "${p.id}"`) && guide.includes(`channel: "${p.channel}"`), file);
+  // Only use the required variables from the published snippet. Never contact a vendor.
+  const credentials = {};
+  for (const [, key] of guide.matchAll(/^ {2}(\w+): required\("\1"\),$/gm)) {
+    credentials[key] =
+      key === 'FCM_SERVICE_ACCOUNT_JSON'
+        ? JSON.stringify({ client_email: 'local', private_key: 'local', project_id: 'local' })
+        : 'local';
+  }
+  const category = p.group === 'WhatsApp' ? 'chat' : p.group === 'Tools' ? 'tool' : p.group.toLowerCase();
+  const folder = p.id === 'msteams' ? 'msTeams' : p.id;
+  const { default: module } = await import(`../server/src/modules/providers/${category}/${folder}/index.ts`);
+  assert.ok(module.adapter.hasSetup(credentials), file);
+}

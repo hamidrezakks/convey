@@ -20,6 +20,7 @@
     "gateway",
     "webhooks",
     "providers",
+    "integrations",
     "sdks",
     "---Operations & Scale---",
     "deployment",

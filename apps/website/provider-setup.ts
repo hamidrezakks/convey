@@ -1,0 +1,129 @@
+// Steps specific to each enabled adapter. The generator adds the credential table and request.
+export const setup: Record<string, string> = {
+  ses: 'Choose the SES region where your sender identity is verified. Grant the sending identity ses:SendEmail and use its access key pair. Check recipient restrictions if the account is still in the SES sandbox.',
+  sendgrid:
+    'Authenticate the sending domain or verify a sender. Create an API key with Mail Send access. Keep the event verification key separate from the key used to send.',
+  resend:
+    'Verify the sending domain in Resend and create a sending key for it. Use a From address on that domain. Check the domain and key scope together if the first request is rejected.',
+  mailgun:
+    'Select a verified Mailgun domain and a sender on it. Supply the bare domain, without an HTTPS prefix. Use the sending API key for outbound mail and keep webhook verification separate.',
+  postmark:
+    'Select the Postmark server that owns your message stream. Copy its server token and choose a verified sender signature or an address on a verified domain.',
+  brevo:
+    'Register the From address in Brevo and authenticate its domain. Generate a REST API key for the same account. Keep SMTP credentials separate.',
+  mailjet:
+    'Choose the Mailjet account or subaccount that owns the sender. Verify the address there and copy both halves of the API key pair from that account.',
+  sparkpost:
+    'Verify a sending domain and create a key with Transmissions access. Check the account region before selecting an endpoint.',
+  mandrill:
+    'Enable transactional email for your account, verify the sending domain in Mandrill and generate a transactional API key for the sender.',
+  mailersend:
+    'Verify the sender domain in MailerSend. Issue a token that can send for that domain and choose a matching From address.',
+  nodemailer:
+    'Choose an SMTP relay reachable from the Convey worker. Match the port to the relay’s TLS mode. For authenticated SMTP, supply both the username and password. Confirm the relay accepts your From address.',
+  plunk:
+    'Connect the sender domain to the Plunk project and choose a verified address. Copy the project’s secret API key for server use.',
+  mailtrap:
+    'Choose the Mailtrap environment first. Pair the API token with its sending domain. If testing with an inbox, confirm the inbox and endpoint before using a real recipient.',
+  anypost:
+    'Prepare the receiving mail gateway and an authorization token it accepts. Use its full submission endpoint and a sender allowed by that gateway.',
+  braze:
+    'Select the app in your workspace and copy its identifier and cluster endpoint. Give the REST API key messages.send access in that workspace.',
+  emailjs:
+    'Connect an email service and create a template for it. Match the template variables to the adapter request and copy both IDs from the same account as your public key.',
+  'infobip-email':
+    'Select a verified email sender and a key with email access. Use your account’s base URL without the email API path.',
+  'infobip-sms':
+    'Enable SMS on the account and create a key with SMS access. Include the scheme in the account URL and omit the /sms/2/text/advanced path. Check your approved sender before delivery.',
+  netcore:
+    'Authenticate a sending domain in Netcore and obtain the email API key for it. Choose a From address on that domain.',
+  outlook365:
+    'Select an app registration in the mailbox tenant. Grant it permission to send mail for the intended mailbox. Copy the client secret value and identify the sender by its user principal name.',
+  twilio:
+    'Select an SMS-capable number and copy the Account SID and Auth Token from its owning account or subaccount. Use the number in international format with a leading plus sign.',
+  nexmo:
+    'Use the Vonage API key and secret together. Choose a virtual number or sender ID permitted in the destination country. Convey uses the provider ID nexmo.',
+  plivo:
+    'Choose a Plivo SMS sender and copy the Auth ID and token from the account that controls it. Confirm the sender can reach your test destination.',
+  sinch:
+    'Select the SMS service plan and copy its ID and corresponding API token. Assign an originator to that plan and check its destination coverage.',
+  telnyx:
+    'Assign the sending number to a messaging profile and use its international number. Create an API v2 key. Keep the webhook verification public key separate.',
+  bandwidth:
+    'Associate a sending number with your messaging application. Collect the account and application IDs and generate an API user and password for that account.',
+  'africas-talking':
+    'Choose the sandbox or live account and pair its username with its own API key. Supply the registered sender if your route requires one.',
+  sns: 'Choose the SNS region and an access key pair authorized to publish SMS. Check the regional SMS sandbox and spending limits before testing.',
+  'azure-sms':
+    'Select the Communication Services resource that owns the SMS number. Copy its connection string in full and use the assigned number as the sender.',
+  'brevo-sms':
+    'Enable SMS on the Brevo account and choose an approved sender label. Use the SMS API key and sender fields even if email is already configured.',
+  'bulk-sms':
+    'Create a BulkSMS API token and save its ID and secret together. Replace both values when rotating the token.',
+  cequens:
+    'Select the SMS account and register a sender name for the target route. Generate a key for that account and preserve the exact sender spelling.',
+  clicksend:
+    'Choose the ClickSend user that will send SMS. Pair the username with its API key and configure the From value allowed on your route.',
+  firetext:
+    'Obtain a Firetext REST API key and register an alphanumeric sender. Keep the From value within the 11-character limit.',
+  'forty-six-elks':
+    'Copy the API username and password from the same 46elks account. Choose a permitted alphanumeric sender for the destination.',
+  'generic-sms':
+    'Prepare an HTTPS gateway that accepts the adapter’s JSON payload and authorization header. Supply the authentication token even if the console labels it optional. Check the expected sender ID with the gateway.',
+  messagebird:
+    'Create a MessageBird access key for the intended environment. Select an originator permitted for the destination and preserve its formatting.',
+  sms77:
+    'Create an SMS API key in the sending account and use an approved sender label or number. Check the exact From value on the first received message.',
+  fcm: 'Choose the Firebase project used by the client app. Authorize a service account for Cloud Messaging and supply the entire JSON file as one string, preserving the escaped newlines in private_key. Match project_id to FCM_PROJECT_ID.',
+  apns: 'Collect the APNs signing key, key ID and team ID. Pass the raw multiline .p8 contents and the app bundle ID. Set APNS_PRODUCTION to false for a sandbox device token or true for a production token.',
+  'one-signal':
+    'Select the OneSignal app where the test device is subscribed. Copy its app ID and REST API key together. Check that the subscription belongs to this app.',
+  expo: 'Create an Expo access token for the account with access to the project. Convey requires the token during setup. Test with an Expo push token issued to the app.',
+  'pusher-beams':
+    'Select the Beams instance used by the client SDK. Copy the instance ID and primary secret. Confirm the test device is registered on that instance.',
+  pushpad:
+    'Choose the Pushpad project for your site origin. Obtain a token authorized for it and register a test browser subscription on that origin.',
+  appio:
+    'Select the Appio application that owns the test device registration. Copy the application ID and issue a key with access to that application.',
+  'whatsapp-business':
+    'Select the sending phone number under the WhatsApp business account. Record both IDs separately. Create a system user token with whatsapp_business_messaging access and choose a separate webhook verification token.',
+  'twilio-whatsapp':
+    'Enable the WhatsApp sender in the Twilio account that owns the credentials. Prefix the sender with whatsapp: followed by the international number, for example whatsapp:+12025550123.',
+  'cequens-whatsapp':
+    'Choose the registered WhatsApp phone number and issue a key for that account’s WhatsApp channel. Check that the intended template is approved for the sender.',
+  slack:
+    'Install the app with chat:write access and invite the bot to a test channel. Use its bot token and copy the channel ID. Keep the signing secret for interactive callbacks separate.',
+  discord:
+    'Create an incoming webhook in the target Discord channel and copy the full URL including its token. Use a private test channel to verify routing.',
+  telegram:
+    'Create a bot with BotFather. Start a test conversation or add the bot to a channel where it can post. Record the chat ID if you want a default destination.',
+  msteams:
+    'Create a webhook receiver for the intended Teams channel. Store the entire generated endpoint including its query string and confirm the receiver accepts the adapter payload.',
+  mattermost:
+    'Create a bot account and add it to the destination channel. Generate a personal access token for the bot and pair it with the server URL and channel ID.',
+  line: 'Select the LINE messaging channel and issue a channel access token. Copy the channel secret from the same channel for webhook verification.',
+  getstream:
+    'Choose the Stream app that contains the recipient users. Copy the app ID and matching API key and secret. Keep the secret on the server.',
+  'grafana-on-call':
+    'Create an incoming integration on a test escalation route. Copy its webhook endpoint and review the escalation chain before sending any alert.',
+  'rocket-chat':
+    'Create a dedicated Rocket.Chat user and join the destination room. Pair its user ID with its authentication token on the same server.',
+  ryver:
+    'Choose the target forum or topic and create an incoming webhook there. Store the complete URL and verify which conversation receives the first test.',
+  sendblue:
+    'Generate a Sendblue key pair for the account that owns your sender. Copy the key ID and secret together and verify the destination with a test contact.',
+  'webex-messaging':
+    'Add the Webex bot to the destination space. Record the space’s room ID and use the access token for that bot.',
+  zulip:
+    'Create a bot in the target organization and subscribe it to the test stream. Use the organization URL, bot email and API key from the same bot profile.',
+  pagerduty:
+    'Create an events integration on a test service and copy its routing key. Check the service escalation policy before triggering an incident. The optional account token is for reads.',
+  opsgenie:
+    'Choose an API integration routed to a test team. Copy the integration key and match the region to your account before creating an alert.',
+  grafana:
+    'Prepare a test Alertmanager receiver and check its notification policy. Use its HTTP endpoint and supply a bearer token if the receiver requires authentication.',
+};
+for (const channel of ['email', 'push', 'chat', 'tool']) {
+  setup[`${channel}-webhook`] =
+    `Create a private HTTPS receiver for ${channel} events. Compare its expected JSON with the adapter transformer and configure the same signing secret on both sides if you enable signing. Test with synthetic data.`;
+}
