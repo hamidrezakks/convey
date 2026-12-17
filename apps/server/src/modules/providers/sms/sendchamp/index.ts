@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { SendchampSmsAdapter } from './sendchamp.adapter';
 import { sendchampMock } from './sendchamp.mock';
 
@@ -9,7 +10,8 @@ export const sendchampSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: sendchampMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, sendchampMock),
 };
 
 export * from './sendchamp.adapter';

@@ -167,3 +167,46 @@ for (const channel of ['email', 'push', 'chat', 'tool']) {
   setup[`${channel}-webhook`] =
     `Create a private HTTPS receiver for ${channel} events. Compare its expected JSON with the adapter transformer and configure the same signing secret on both sides if you enable signing. Test with synthetic data.`;
 }
+
+export const smsReceiptSetup: Record<string, string> = {
+  'afro-sms':
+    'Set `AFROSMS_RECEIPT_URL` to your gateway. Forward `message_id` and `status` from the [AfroMessage callback](https://afromessage.com/developers). `DELIVRD` confirms delivery and `UNDELIV` signals failure.',
+  'burst-sms':
+    'Set `BURST_SMS_RECEIPT_URL` for `dlr_callback`. Forward `message_id` and `status` from [Kudosity](https://developers.kudosity.com/reference/webhooks-1). Convey recognizes `delivered`, `hard-bounce` and `soft-bounce`.',
+  clickatell:
+    'Enable REST delivery notifications. Forward `data.apiMessageId` and `data.messageStatus`. Code `004` means handset delivery. `003` remains pending.',
+  'cm-telecom':
+    'Enable [JSON status reports](https://developers.cm.com/messaging/docs/incoming-status-report) on the Gateway product. Preserve `messages.msg.reference` from the send and `messages.msg.status.code` (2 delivered, 3 failed).',
+  'eazy-sms':
+    'Enable [receipt events](https://developers.eazy.im/) on the SMS channel. Forward `type=receipt` with `receipt.type=ids`, `receipt.messageIds` and `receipt.status`. A delivery report uses `delivery`.',
+  gupshup:
+    'Enable [real-time delivery reports](https://docs.gupshup.io/docs/real-time-delivery-reports) for the sending account. Forward `externalId` and `eventType` (`DELIVERED` or `FAILED`). Preserve IDs as strings in JSON batches.',
+  imedia:
+    'Request the callback from your Mobile Branding account contact. Confirm that `referentId` matches the send response and `status` or `MessageStatus` carries delivered, failed or undelivered. This mapping comes from a [public integration](https://github.com/novuhq/novu/blob/next/packages/providers/src/lib/sms/imedia/imedia.provider.ts).',
+  'isend-sms':
+    'Convey requests delivery reports. Your gateway must [query messages](https://www.isendsms.com/docs/api) with `GET /api/v1/messages?campaign=ID` and your bearer token. Send `{"campaignId":"ID","data":[{"type":"SMS","status":"Delivered"}]}` only after checking the campaign has one matching SMS. Use `Failed` for a terminal failure. Convey does not poll your account.',
+  'isendpro-sms':
+    'Register the [iSendPro receipt URL](https://www.isendpro.com/api-sms/doc-api-sms-isendpro.pdf). Echo the submitted `tracker` and forward `statut` (0 success, 2 failure). Return the acknowledgement required by iSendPro from your gateway.',
+  kannel:
+    'Set `KANNEL_RECEIPT_URL` to the gateway and enable [Kannel DLRs](https://www.kannel.org/download/kannel-userguide-snapshot/userguide.html) on your SMSC. Convey sets mask 3 and adds `reference` and `status=%d` to the URL. Forward the query values (1 delivered, 2 failed). Without the URL the submission has no correlation ID.',
+  maqsam:
+    'Gateway translation required. Obtain the terminal SMS report from your Maqsam account and map the original `message.identifier` to `providerMessageId`.',
+  mobishastra:
+    'Gateway translation required. Map the XML send response `msg_id` to `providerMessageId` when your account supplies a final delivery result. `Send Successful` only indicates acceptance.',
+  'ring-central':
+    'Subscribe to [message store events](https://developers.ringcentral.com/guide/notifications/event-filters/batch-messages). Fetch the updated message record and forward `direction=Outbound`, `type=SMS`, `id` and `messageStatus`. Use `Delivered`, `SendingFailed` or `DeliveryFailed`. A change notification alone cannot establish delivery.',
+  'ruach-sms':
+    'Configure the [Ruach delivery report callback](https://docs.ruachnet.com/api-reference/webhooks/delivery-reports). Forward the GET parameters `messageId` and `status` (for example `DELIVRD` or `UNDELIV`).',
+  sendchamp:
+    'Gateway translation required. Match a verified final SMS report to `data.business_id` from the send response and use that value for `providerMessageId`.',
+  simpletexting:
+    'Subscribe to delivery and non-delivery reports. Forward `type` (`DELIVERY_REPORT` or `NON_DELIVERED_REPORT`) and `values.messageId`. Ignore outgoing-message notifications.',
+  'sms-central':
+    'Configure [SMS Central delivery receipts](https://www.smscentral.com.au/wp-content/uploads/SMS-Central-API-Reference-V3.2-February-2015.pdf#page=30) on the account. Preserve `REFERENCE` and `RESULT`. Code 0 is pending, 1 delivered and 503 expired. Aggregate all parts before forwarding a final result.',
+  smsmode:
+    'Set `SMSMODE_RECEIPT_URL` for `callbackUrlStatus`. Forward `messageId` and `status.value` from [smsmode](https://developers.smsmode.com/sms/v1). `DELIVERED_TO_NETWORK` is intermediate. `DELIVERED` confirms delivery.',
+  termii:
+    'Enable [Termii delivery events](https://developers.termii.com/events-and-reports). Verify `X-Termii-Signature` at your gateway and forward `message_id` and `status`, such as `Delivered` or `Message Failed`.',
+  unifonic:
+    'Configure [Unifonic SMS delivery reports](https://docs.unifonic.com/articles/products-documentation/receiving-delivery-status-via-webhook/). Preserve `eventName=dlr`, `productName=sms` and the body fields `messageId`, `finalStatus`, `submitUnitCount` and `deliveredUnitCount`. Confirm all units were delivered.',
+};

@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { EazySmsSmsAdapter } from './eazy-sms.adapter';
 import { eazySmsMock } from './eazy-sms.mock';
 
@@ -9,7 +10,8 @@ export const eazySmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: eazySmsMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, eazySmsMock),
 };
 
 export * from './eazy-sms.adapter';

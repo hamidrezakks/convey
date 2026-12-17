@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { RingCentralSmsAdapter } from './ring-central.adapter';
 import { ringCentralMock } from './ring-central.mock';
 
@@ -9,7 +10,8 @@ export const ringCentralSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: ringCentralMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, ringCentralMock),
 };
 
 export * from './ring-central.adapter';

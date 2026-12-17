@@ -74,40 +74,40 @@ Modules implement the shared TypeScript adapter interface. Mock fixtures test lo
 | `plivo` | Plivo | REST API | ✅ HMAC-SHA256 | Global / US / India |
 | `sinch` | Sinch SMS | REST API | ✅ Bearer Token | Global |
 | `telnyx` | Telnyx | REST API | ✅ Ed25519 Public Key | Global / North America |
-| `termii` | Termii | Termii v3 Switch SMS | Unsupported | Africa / Global |
+| `termii` | Termii | Termii v3 Switch SMS | Signed SMS gateway | Africa / Global |
 | `bandwidth` | Bandwidth | REST API | ✅ Basic Auth | North America |
 | `cequens` | Cequens | REST API | ✅ Bearer Token | Middle East / North Africa |
 | `infobip` | Infobip SMS | REST API | ✅ HMAC-SHA256 | Global Enterprise |
 | `messagebird` | MessageBird (Bird) | REST API | ✅ HMAC-SHA256 | Global / Europe |
-| `gupshup` | Gupshup | Gupshup Enterprise GatewayAPI 1.1 | Unsupported | India / LATAM / Global |
+| `gupshup` | Gupshup | Gupshup Enterprise GatewayAPI 1.1 | Signed SMS gateway | India / LATAM / Global |
 | `clicksend` | ClickSend | REST API | ✅ Basic Auth | Global / APAC |
-| `clickatell` | Clickatell | Clickatell REST X-Version 1 | Unsupported | Global / Africa |
+| `clickatell` | Clickatell | Clickatell REST X-Version 1 | Signed SMS gateway | Global / Africa |
 | `sns` | AWS SNS | AWS SDK (`@aws-sdk/client-sns`) | ✅ AWS SigV4 | Global Cloud |
 | `africas-talking`| Africa's Talking | REST API | ✅ API Key | Africa |
-| `afro-sms` | Afro SMS | AfroMessage send API | Unsupported | Africa |
+| `afro-sms` | Afro SMS | AfroMessage send API | Signed SMS gateway | Africa |
 | `azure-sms` | Azure Communication | Azure REST | ✅ HMAC-SHA256 | Global Enterprise |
 | `brevo-sms` | Brevo SMS | REST API | ✅ API Key | Europe / Global |
 | `bulk-sms` | BulkSMS | REST API | ✅ Basic Auth | Global |
-| `burst-sms` | Burst SMS | Kudosity TransmitSMS send-sms.json | Unsupported | Australia / APAC |
-| `cm-telecom` | CM.com | CM.com Business Messaging v1.0 | Unsupported | Europe / Global |
-| `eazy-sms` | Eazy SMS | Spotler Message API v3 (Eazy SMS) | Unsupported | Account dependent |
+| `burst-sms` | Burst SMS | Kudosity TransmitSMS send-sms.json | Signed SMS gateway | Australia / APAC |
+| `cm-telecom` | CM.com | CM.com Business Messaging v1.0 | Signed SMS gateway | Europe / Global |
+| `eazy-sms` | Eazy SMS | Spotler Message API v3 (Eazy SMS) | Signed SMS gateway | Account dependent |
 | `firetext` | Firetext | REST API | ✅ Token Auth | United Kingdom |
 | `forty-six-elks`| 46elks | REST API | ✅ Basic Auth | Europe / Nordics |
 | `generic-sms` | Generic HTTP SMS | Custom HTTP POST | ✅ HMAC / Secret | Configurable |
-| `imedia` | iMedia | iMedia Mobile Branding SMSBrandname SendSMS | Unsupported | Vietnam |
-| `isend-sms` | iSend SMS | iSendSMS messages v1 | Unsupported | Latin America |
-| `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Unsupported | France / Europe |
-| `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Unsupported | Self-hosted SMS Gateway |
-| `maqsam` | Maqsam | Maqsam SMS v2 | Unsupported | Middle East |
-| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Unsupported | Middle East / India |
-| `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Unsupported | North America |
-| `ruach-sms` | Ruach SMS | Ruach Notify SendSMS v2 | Unsupported | Nigeria |
-| `sendchamp` | Sendchamp | Sendchamp SMS v1 | Unsupported | Africa |
-| `simpletexting` | SimpleTexting | SimpleTexting v2 messages | Unsupported | North America |
-| `sms-central` | SMS Central | SMS Central Australia v3.0 | Unsupported | Australia |
+| `imedia` | iMedia | iMedia Mobile Branding SMSBrandname SendSMS | Signed SMS gateway | Vietnam |
+| `isend-sms` | iSend SMS | iSendSMS messages v1 | Signed SMS gateway | Latin America |
+| `isendpro-sms` | iSendPro SMS | iSendPro REST JSON /cgi-bin/sms | Signed SMS gateway | France / Europe |
+| `kannel` | Kannel Gateway | Kannel 1.4 sendsms HTTP POST | Signed SMS gateway | Self-hosted SMS Gateway |
+| `maqsam` | Maqsam | Maqsam SMS v2 | Signed SMS gateway | Middle East |
+| `mobishastra` | MobiShastra | MobiShastra sendsms_api_json | Signed SMS gateway | Middle East / India |
+| `ring-central` | RingCentral | RingCentral JWT OAuth and REST v1.0 SMS | Signed SMS gateway | North America |
+| `ruach-sms` | Ruach SMS | Ruach Notify SendSMS v2 | Signed SMS gateway | Nigeria |
+| `sendchamp` | Sendchamp | Sendchamp SMS v1 | Signed SMS gateway | Africa |
+| `simpletexting` | SimpleTexting | SimpleTexting v2 messages | Signed SMS gateway | North America |
+| `sms-central` | SMS Central | SMS Central Australia v3.0 | Signed SMS gateway | Australia |
 | `sms77` | sms77 | REST API | ✅ Bearer Token | Germany / Europe |
-| `smsmode` | smsmode | smsmode REST SMS v1 | Unsupported | France / Europe |
-| `unifonic` | Unifonic | Unifonic REST SMS messages | Unsupported | Middle East |
+| `smsmode` | smsmode | smsmode REST SMS v1 | Signed SMS gateway | France / Europe |
+| `unifonic` | Unifonic | Unifonic REST SMS messages | Signed SMS gateway | Middle East |
 
 ---
 

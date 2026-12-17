@@ -197,3 +197,40 @@ Return a `2xx` response after accepting the event. The dispatcher uses a 10-seco
 ## Inbound provider receipts
 
 Configure upstream vendors to call `POST /v1/webhooks/:provider`. WhatsApp status and incoming endpoints also exist at `/v1/webhooks/:provider/status` and `/v1/webhooks/:provider/incoming`, with GET verification routes for supported handshakes. Provider-specific signatures, secrets, and supported events depend on the adapter. The customer `X-Convey-Signature` scheme does not verify vendor requests; check the [capability matrix](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-capability-matrix.md) for evidence.
+
+## Signed SMS receipts
+
+For the adapters that link here, use a trusted gateway. Share a unique secret per provider between that gateway and the Convey server. Use the provider ID in uppercase with underscores, for example `CONVEY_WEBHOOK_SECRET_SMS_CENTRAL`. The global secret and unsigned development option do not apply.
+
+1. Authenticate the vendor and sending account before signing anything. Bind the provider to a trusted route. Never sign arbitrary public input. If accounts reuse IDs, keep them in separate deployments.
+2. Forward only the fields in the provider guide. Convert authenticated GET parameters to JSON, preserve IDs as strings and aggregate multipart delivery before reporting success. Maqsam, MobiShastra and Sendchamp require translation because their public callback schemas could not be verified. The following envelope works across all 20 adapters.
+3. Sign the Unix timestamp in seconds, a dot and the exact request body with HMAC-SHA256. Convey allows five minutes of clock drift. Retry transient errors with a fresh signature and the same body.
+
+```ts
+import { createHmac } from "node:crypto"
+
+// Call only after verifying the sending account and final outcome.
+async function forwardMaqsamReceipt(identifier: string, status: "delivered" | "failed") {
+  const secret = process.env.CONVEY_WEBHOOK_SECRET_MAQSAM
+  if (!secret) throw new Error("Missing receipt secret")
+  const body = JSON.stringify({
+    type: "sms.delivery",
+    providerId: "maqsam",
+    providerMessageId: identifier,
+    status,
+  })
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const signature = createHmac("sha256", secret).update(timestamp + "." + body).digest("hex")
+  const response = await fetch("https://convey.example.com/v1/webhooks/maqsam/status", {
+    method: "POST", redirect: "error", body,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Convey-Webhook-Timestamp": timestamp,
+      "X-Convey-Webhook-Signature": signature,
+    },
+  })
+  if (!response.ok) throw new Error("Receipt rejected with HTTP " + response.status)
+}
+```
+
+Use the original provider ID for the send or its echoed reference. Phone numbers and Convey message IDs cannot substitute for that value. A successful HTTP response acknowledges ingestion. Check the message timeline for delivery. Repeat a report for a controlled destination and confirm only one delivery event appears. Intermediate and unknown statuses do not advance state.

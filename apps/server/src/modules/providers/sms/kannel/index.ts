@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { KannelSmsAdapter } from './kannel.adapter';
 import { kannelMock } from './kannel.mock';
 
@@ -9,7 +10,8 @@ export const kannelSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: kannelMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, kannelMock),
 };
 
 export * from './kannel.adapter';

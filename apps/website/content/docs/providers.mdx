@@ -143,7 +143,7 @@ Select a provider for setup steps, credential keys and a code example. Infobip s
 Keep three kinds of information separate:
 
 - **Adapter declarations:** Implemented request/response transformers and declared capability flags.
-- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The additional 20 SMS integrations support single-recipient text submission only. Their tests confirm that inbound receipts are disabled.
+- **Offline contract coverage:** Fixtures exercising vendor URLs, authentication, payload encoding, response validation, errors, throttling, uncertain acceptance, and receipt behavior. The additional 20 SMS integrations support single-recipient text and [signed delivery reports](/docs/webhooks#signed-sms-receipts). See each guide for gateway requirements.
 - **Live certification:** Designated vendor accounts and approved recipients, observed delivery receipts, and pricing reconciled against vendor records. Mock fixtures do not satisfy this stage.
 
 The [capability matrix](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-capability-matrix.md) and [porting audit](https://github.com/hamidrezakks/convey/blob/main/docs/provider-porting-matrix.md) record declarations and implementation gaps. The [certification gates](https://github.com/hamidrezakks/convey/blob/main/docs/operations/provider-certification.md) define what evidence is needed. `provider-certification-evidence.json` tracks vendor-specific evidence for removing an adapter from the unavailable cohort; generic adapter-shape tests do not meet that gate.

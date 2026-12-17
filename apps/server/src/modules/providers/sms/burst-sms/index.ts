@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { BurstSmsSmsAdapter } from './burst-sms.adapter';
 import { burstSmsMock } from './burst-sms.mock';
 
@@ -9,7 +10,8 @@ export const burstSmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: burstSmsMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, burstSmsMock),
 };
 
 export * from './burst-sms.adapter';

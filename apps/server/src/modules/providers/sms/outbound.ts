@@ -1,3 +1,10 @@
+import { randomBytes } from 'node:crypto';
+import { verifyIngressSignature } from '../../webhooks/signature';
+import { parseSmsReceipts } from './receipts';
+import { object } from './sms-fields';
+
+export { accepted, object, single } from './sms-fields';
+
 import type { ProviderAdapter } from '../core/provider-adapter';
 import { normalizeProviderConfig } from '../core/provider-config';
 import { httpErrorCategory, providerFetch } from '../core/provider-http';
@@ -11,27 +18,12 @@ export type Protocol = {
   required: string[];
   optional?: string[];
   validate?: (config: Config) => boolean;
-  request: (config: Config, phone: string, text: string) => Submission;
+  request: (config: Config, phone: string, text: string, reference?: string) => Submission;
+  reference?: 'always' | 'callback';
   token?: (config: Config) => Submission;
   accept: (data: Fields, status: number, raw: string) => ProviderSendResult | undefined;
 };
 
-export function object(value: unknown): Fields {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : {};
-}
-export function single(value: unknown) {
-  return object(Array.isArray(value) && value.length === 1 ? value[0] : undefined);
-}
-export function accepted(id: unknown): ProviderSendResult | undefined {
-  if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
-    return { success: true, providerMessageId: String(id) };
-  if (
-    typeof id === 'string' &&
-    /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,254}$/.test(id) &&
-    !['0', 'null', 'undefined'].includes(id)
-  )
-    return { success: true, providerMessageId: id };
-}
 export function basic(user: string, secret: string) {
   return `Basic ${Buffer.from(`${user}:${secret}`).toString('base64')}`;
 }
@@ -62,7 +54,7 @@ export class OutboundSms implements ProviderAdapter {
   readonly channel = Channel.SMS;
   readonly capabilities = {
     supportsBulk: false,
-    supportsDeliveryReceipts: false,
+    supportsDeliveryReceipts: true,
     supportsReadReceipts: false,
     supportsAttachments: false,
     supportsTemplates: false,
@@ -74,6 +66,18 @@ export class OutboundSms implements ProviderAdapter {
     private readonly defaults: Fields = {},
   ) {
     this.id = protocol.id;
+  }
+  readonly webhook = {
+    verifySignature: async (request: Request, raw: string) =>
+      verifyIngressSignature(
+        request,
+        raw,
+        process.env[`CONVEY_WEBHOOK_SECRET_${this.id.toUpperCase().replaceAll('-', '_')}`],
+      ),
+    parsePayload: (body: unknown) => this.parseWebhook(body),
+  };
+  parseWebhook(body: unknown) {
+    return parseSmsReceipts(this.id, body);
   }
   private config(input: Fields) {
     const normalized = normalizeProviderConfig(this.id, { ...this.defaults, ...input });
@@ -88,6 +92,15 @@ export class OutboundSms implements ProviderAdapter {
       if (value == null || value === '') continue;
       if (typeof value !== 'string' || /[\r\n]/.test(value)) return;
       if (value.trim()) config[key] = value.trim();
+    }
+    if (config.receiptUrl) {
+      try {
+        const url = new URL(config.receiptUrl);
+        if (url.protocol !== 'https:' || url.username || url.password || url.hash || url.search) return;
+        config.receiptUrl = url.href;
+      } catch {
+        return;
+      }
     }
     if (!this.protocol.validate || this.protocol.validate(config)) return config;
   }
@@ -129,9 +142,13 @@ export class OutboundSms implements ProviderAdapter {
         return failure('TOKEN_REQUEST_FAILED', ErrorCategory.TRANSIENT);
       }
     }
+    const reference =
+      this.protocol.reference === 'always' || (this.protocol.reference === 'callback' && config.receiptUrl)
+        ? randomBytes(10).toString('hex')
+        : undefined;
     let request: Submission;
     try {
-      request = this.protocol.request(config, phone.replace(/^\+/, ''), text);
+      request = this.protocol.request(config, phone.replace(/^\+/, ''), text, reference);
     } catch {
       return failure('INVALID_PAYLOAD');
     }
@@ -145,7 +162,8 @@ export class OutboundSms implements ProviderAdapter {
       } catch {
         /* Some gateways return plain text or XML. */
       }
-      return this.transformResponse(parsed, response.status, raw);
+      const result = this.transformResponse(parsed, response.status, raw);
+      return result.success && reference ? { ...result, providerMessageId: reference } : result;
     } catch {
       // A connection loss after submission can mean the SMS is already queued.
       return failure('SMS_ACCEPTANCE_UNCONFIRMED', ErrorCategory.UNKNOWN);

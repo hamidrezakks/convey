@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { ImediaSmsAdapter } from './imedia.adapter';
 import { imediaMock } from './imedia.mock';
 
@@ -9,7 +10,8 @@ export const imediaSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: imediaMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, imediaMock),
 };
 
 export * from './imedia.adapter';

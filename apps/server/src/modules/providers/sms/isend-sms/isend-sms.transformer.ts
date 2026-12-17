@@ -14,7 +14,7 @@ export const isendSmsTransformer: Protocol = {
         type: 'SMS',
         message,
         recurring: false,
-        delivery_report: false,
+        delivery_report: true,
       },
       { Authorization: `Bearer ${c.apiKey}`, Accept: 'application/json' },
     ),

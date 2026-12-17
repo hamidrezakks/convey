@@ -12,7 +12,7 @@ All 88 modules are covered by `apps/server/tests/provider-catalog-contracts.test
 |---|---|
 | Repaired send path | Concrete send/authentication changes in this audit; offline tests listed above. Live verification and full optional-feature parity remain pending. |
 | Present; protocol review pending | Module exists and shared invariants pass. Vendor-specific send, attachment, template, batch and receipt parity are not certified. |
-| Outbound SMS | Single-recipient text submission covered by offline request and response tests. No delivery receipt handler or live certification. |
+| Outbound SMS | Single-recipient text submission covered by offline request and response tests. Signed gateway receipts covered offline. No live certification. |
 | Unavailable | Native send was an invented generic endpoint. Adapter now rejects before network I/O, even with an override URL. |
 
 ## Module-by-module inventory

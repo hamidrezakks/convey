@@ -4,12 +4,19 @@ import { json, type Protocol, single } from '../outbound';
 export const cmTelecomTransformer: Protocol = {
   id: 'cm-telecom',
   required: ['productToken', 'from'],
-  request: (c, to, text) =>
+  reference: 'always',
+  request: (c, to, text, reference) =>
     json('https://gw.messaging.cm.com/v1.0/message', {
       messages: {
         authentication: { productToken: c.productToken },
         msg: [
-          { from: c.from, to: [{ number: `+${to}` }], body: { type: 'auto', content: text }, allowedChannels: ['SMS'] },
+          {
+            reference,
+            from: c.from,
+            to: [{ number: `+${to}` }],
+            body: { type: 'auto', content: text },
+            allowedChannels: ['SMS'],
+          },
         ],
       },
     }),

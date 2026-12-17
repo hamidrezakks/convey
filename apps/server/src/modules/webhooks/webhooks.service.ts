@@ -1,3 +1,4 @@
+import { OUTBOUND_SMS_PROVIDERS } from '@convey/shared';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import { messageEvents, outbox } from '../../db/schema';
@@ -130,6 +131,17 @@ export const WebhooksService = {
         ? Object.fromEntries(new URLSearchParams(payload))
         : JSON.parse(payload);
     }
+    const smsReceipt = OUTBOUND_SMS_PROVIDERS.includes(providerId);
+    if (smsReceipt) {
+      // Drop recipient data, message text and authentication headers before durable storage.
+      parsedPayload =
+        mod?.webhook?.parsePayload?.(parsedPayload).map(({ providerMessageId, normalizedStatus }) => ({
+          type: 'sms.delivery',
+          providerId,
+          providerMessageId,
+          status: normalizedStatus,
+        })) ?? [];
+    }
     // SQL outbox is the durable acknowledgement boundary, including Redis outages.
     const inserted = await db
       .insert(outbox)
@@ -137,7 +149,13 @@ export const WebhooksService = {
         id: jobId,
         messageId: jobId,
         type: 'webhook.ingest',
-        payload: { providerId, payload: parsedPayload, headers, flowType, receivedAt: new Date().toISOString() },
+        payload: {
+          providerId,
+          payload: parsedPayload,
+          headers: smsReceipt ? {} : headers,
+          flowType,
+          receivedAt: new Date().toISOString(),
+        },
       })
       .onConflictDoNothing()
       .returning({ id: outbox.id });

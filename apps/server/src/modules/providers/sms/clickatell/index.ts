@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { ClickatellSmsAdapter } from './clickatell.adapter';
 import { clickatellMock } from './clickatell.mock';
 
@@ -9,7 +10,8 @@ export const clickatellSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: clickatellMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, clickatellMock),
 };
 
 export * from './clickatell.adapter';

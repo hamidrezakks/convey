@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { SimpletextingSmsAdapter } from './simpletexting.adapter';
 import { simpletextingMock } from './simpletexting.mock';
 
@@ -9,7 +10,8 @@ export const simpletextingSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: simpletextingMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, simpletextingMock),
 };
 
 export * from './simpletexting.adapter';

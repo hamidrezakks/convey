@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from 'bun:test';
+import { createHmac } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../src/db';
 import {
@@ -12,11 +13,14 @@ import {
   webhookSubscriptions,
 } from '../src/db/schema';
 import { buildMessageAndOutboxRecords } from '../src/modules/messaging/messaging.service';
-import { Channel, MessagePriority } from '../src/modules/messaging/messaging.types';
+import { Channel, MessagePriority, WebhookStatus } from '../src/modules/messaging/messaging.types';
+import { ProviderRegistry } from '../src/modules/providers/core/provider-registry';
+import { WebhookFlowType, WebhooksService } from '../src/modules/webhooks/webhooks.service';
 import {
   findCorrelatedAttempt,
   handleStatusUpdate,
   processSingleWebhookEvent,
+  processWebhookEvent,
 } from '../src/queues/workers/webhook-ingest.worker';
 import { resolveMonotonicState } from '../src/utils/message-state';
 import { setupFreshIsolatedDatabase } from './helpers/fresh-db-runner';
@@ -55,8 +59,8 @@ test('provider collision isolation and concurrent receipts produce one notificat
       category: 'test',
       country: 'US',
       idempotencyKey: crypto.randomUUID(),
-      recipients: { email: 'recipient@example.com' },
-      channels: [{ channel: Channel.EMAIL, content: { subject: 'test', text: 'test' } }],
+      recipients: { phone: '+12025550123' },
+      channels: [{ channel: Channel.SMS, content: { text: 'test' } }],
     },
     now,
     false,
@@ -74,7 +78,7 @@ test('provider collision isolation and concurrent receipts produce one notificat
   });
   const common = {
     messageId: publicId,
-    channel: 'email',
+    channel: 'sms',
     attemptNo: 1,
     origin: 'initial',
     state: 'dispatched',
@@ -83,14 +87,50 @@ test('provider collision isolation and concurrent receipts produce one notificat
   };
   const [attempt] = await db
     .insert(messageAttempts)
-    .values({ ...common, id: `attempt_${team}`, providerId: 'provider-a' })
+    .values({ ...common, id: `attempt_${team}`, providerId: 'termii' })
     .returning();
   await db
     .insert(messageAttempts)
     .values({ ...common, id: `other_${team}`, providerId: 'provider-b', createdAt: new Date(now.getTime() + 1) });
-  expect((await findCorrelatedAttempt('provider-a', 'collision', new Date(now.getTime() + 100)))?.id).toBe(attempt.id);
-  const event = { providerMessageId: 'collision', normalizedStatus: 'delivered', timestamp: now, rawPayload: {} };
-  await Promise.all([handleStatusUpdate(attempt, event, now), handleStatusUpdate(attempt, event, now)]);
+  expect((await findCorrelatedAttempt('termii', 'collision', new Date(now.getTime() + 100)))?.id).toBe(attempt.id);
+  expect(await findCorrelatedAttempt('termii', publicId, new Date(now.getTime() + 100))).toBeUndefined();
+  const event = ProviderRegistry.getModule('termii')?.webhook?.parsePayload?.({
+    message_id: 'collision',
+    status: 'Delivered',
+  })[0];
+  if (!event) throw Error('Missing SMS receipt');
+  const raw = JSON.stringify({
+    message_id: 'collision',
+    status: 'Delivered',
+    text: 'private',
+    isInboundUserMessage: true,
+  });
+  const secret = process.env.CONVEY_WEBHOOK_SECRET_TERMII;
+  const ts = String(Math.floor(Date.now() / 1000));
+  const headers = {
+    'x-convey-webhook-timestamp': ts,
+    'x-convey-webhook-signature': createHmac('sha256', 'test-secret').update(`${ts}.${raw}`).digest('hex'),
+  };
+  const request = new Request('https://test.invalid/v1/webhooks/termii/status', { method: 'POST', headers, body: raw });
+  const ingest = (body: string) =>
+    WebhooksService.ingestWebhook('termii', body, headers, request, WebhookFlowType.STATUS);
+  try {
+    process.env.CONVEY_WEBHOOK_SECRET_TERMII = 'test-secret';
+    expect((await ingest(`${raw} `)).status).toBe(WebhookStatus.UNAUTHORIZED);
+    expect((await ingest(raw)).status).toBe(WebhookStatus.ACCEPTED);
+    expect((await ingest(raw)).status).toBe(WebhookStatus.DUPLICATE_IGNORED);
+  } finally {
+    if (secret === undefined) delete process.env.CONVEY_WEBHOOK_SECRET_TERMII;
+    else process.env.CONVEY_WEBHOOK_SECRET_TERMII = secret;
+  }
+  const [job] = await db.select().from(outbox).where(eq(outbox.type, 'webhook.ingest'));
+  expect(job.payload.headers).toEqual({});
+  expect(job.payload.payload).toEqual([
+    { type: 'sms.delivery', providerId: 'termii', providerMessageId: 'collision', status: 'delivered' },
+  ]);
+  const processReceipt = () =>
+    processWebhookEvent({ providerId: 'termii', payload: job.payload.payload, headers: {}, now });
+  await Promise.all([processReceipt(), processReceipt()]);
   await handleStatusUpdate(attempt, { ...event, normalizedStatus: 'failed' }, now);
   const [msg] = await db.select().from(messages).where(eq(messages.publicId, publicId));
   expect(msg.state).toBe('delivered');

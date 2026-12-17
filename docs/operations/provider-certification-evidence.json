@@ -4,139 +4,139 @@
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "burst-sms": {
     "apiVersion": "Kudosity TransmitSMS send-sms.json",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "clickatell": {
     "apiVersion": "Clickatell REST X-Version 1",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "cm-telecom": {
     "apiVersion": "CM.com Business Messaging v1.0",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "eazy-sms": {
     "apiVersion": "Spotler Message API v3 (Eazy SMS)",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "gupshup": {
     "apiVersion": "Gupshup Enterprise GatewayAPI 1.1",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "imedia": {
     "apiVersion": "iMedia Mobile Branding SMSBrandname SendSMS",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "isend-sms": {
     "apiVersion": "iSendSMS messages v1",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "isendpro-sms": {
     "apiVersion": "iSendPro REST JSON /cgi-bin/sms",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "kannel": {
     "apiVersion": "Kannel 1.4 sendsms HTTP POST",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "maqsam": {
     "apiVersion": "Maqsam SMS v2",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "mobishastra": {
     "apiVersion": "MobiShastra sendsms_api_json",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "ring-central": {
     "apiVersion": "RingCentral JWT OAuth and REST v1.0 SMS",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "ruach-sms": {
     "apiVersion": "Ruach Notify SendSMS v2",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "sendchamp": {
     "apiVersion": "Sendchamp SMS v1",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "simpletexting": {
     "apiVersion": "SimpleTexting v2 messages",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "sms-central": {
     "apiVersion": "SMS Central Australia v3.0",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "smsmode": {
     "apiVersion": "smsmode REST SMS v1",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "termii": {
     "apiVersion": "Termii v3 Switch SMS",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   },
   "unifonic": {
     "apiVersion": "Unifonic REST SMS messages",
     "request": "apps/server/tests/provider-outbound-sms.test.ts",
     "response": "apps/server/tests/provider-outbound-sms.test.ts",
     "failure": "apps/server/tests/provider-outbound-sms.test.ts",
-    "receipt": "apps/server/tests/provider-outbound-sms.test.ts"
+    "receipt": "apps/server/tests/provider-sms-receipts.test.ts"
   }
 }

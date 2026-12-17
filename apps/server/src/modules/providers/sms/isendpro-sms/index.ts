@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { IsendproSmsSmsAdapter } from './isendpro-sms.adapter';
 import { isendproSmsMock } from './isendpro-sms.mock';
 
@@ -9,7 +10,8 @@ export const isendproSmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: isendproSmsMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, isendproSmsMock),
 };
 
 export * from './isendpro-sms.adapter';

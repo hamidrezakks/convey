@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { CmTelecomSmsAdapter } from './cm-telecom.adapter';
 import { cmTelecomMock } from './cm-telecom.mock';
 
@@ -9,7 +10,8 @@ export const cmTelecomSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: cmTelecomMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, cmTelecomMock),
 };
 
 export * from './cm-telecom.adapter';

@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { AfroSmsSmsAdapter } from './afro-sms.adapter';
 import { afroSmsMock } from './afro-sms.mock';
 
@@ -9,7 +10,8 @@ export const afroSmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: afroSmsMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, afroSmsMock),
 };
 
 export * from './afro-sms.adapter';

@@ -25,7 +25,7 @@ interface Fixture {
   status?: number;
   success: unknown;
   failure: unknown;
-  noId?: boolean;
+  reference?: 'cm' | 'tracker' | 'REFERENCE' | 'none';
 }
 
 // Independent wire fixtures, including HTTP-success bodies that did not accept one message.
@@ -114,7 +114,7 @@ const fixtures: Record<string, Fixture> = {
     },
     success: { statusCode: 201, details: [{ status: 'Accepted', parts: 1 }] },
     failure: { statusCode: 201, details: [{ status: 'Accepted' }, { status: 'Rejected' }] },
-    noId: true,
+    reference: 'cm',
   },
   gupshup: {
     config: { userId: 'user', password, mask: 'Notify' },
@@ -144,7 +144,7 @@ const fixtures: Record<string, Fixture> = {
       type: 'SMS',
       message: text,
       recurring: false,
-      delivery_report: false,
+      delivery_report: true,
     },
     success: { id: 12345, status: 'Processed', type: 'SMS' },
     failure: { id: 12345, type: 'SMS', status: 'Failed' },
@@ -155,7 +155,7 @@ const fixtures: Record<string, Fixture> = {
     payload: { keyid: 'secret', emetteur: 'Notify', num: phone, sms: text },
     success: { etat: { etat: [{ code: '0', tel: phone }] } },
     failure: { etat: { etat: [{ code: '21', tel: phone }] } },
-    noId: true,
+    reference: 'tracker',
   },
   kannel: {
     config: { username, password, from, gatewayUrl: 'https://kannel.test/cgi-bin/sendsms' },
@@ -171,7 +171,7 @@ const fixtures: Record<string, Fixture> = {
     payload: text,
     success: '0: Accepted for delivery',
     failure: '3: Authorization failed',
-    noId: true,
+    reference: 'none',
   },
   maqsam: {
     config: { accessKeyId: 'user', accessSecret: 'secret', senderId },
@@ -234,7 +234,7 @@ const fixtures: Record<string, Fixture> = {
     },
     success: '0',
     failure: '532',
-    noId: true,
+    reference: 'REFERENCE',
   },
   smsmode: {
     config: { accessToken: 'secret', from },
@@ -307,7 +307,13 @@ for (const [id, f] of Object.entries(fixtures)) {
         );
         const result = await adapter.send(sms, { ...f.config, baseUrl: 'https://untrusted.invalid' });
         expect(result.success).toBe(true);
-        expect(result.providerMessageId).toBe(f.noId ? undefined : digits);
+        const expected = structuredClone(f.payload) as Record<string, unknown>;
+        if (f.reference && f.reference !== 'none') {
+          expect(result.providerMessageId).toMatch(/^[a-f0-9]{20}$/);
+          if (f.reference === 'cm')
+            (expected.messages as { msg: Record<string, unknown>[] }).msg[0].reference = result.providerMessageId;
+          else expected[f.reference] = result.providerMessageId;
+        } else expect(result.providerMessageId).toBe(f.reference === 'none' ? undefined : digits);
         expect(fetch).toHaveBeenCalledTimes(id === 'ring-central' ? 2 : 1);
         if (id === 'ring-central') {
           const [url, init] = fetch.mock.calls[0];
@@ -328,16 +334,16 @@ for (const [id, f] of Object.entries(fixtures)) {
         for (const [key, value] of Object.entries(f.headers ?? {})) expect(headers.get(key)).toBe(value);
         if (f.format === 'multipart') {
           if (!(init?.body instanceof FormData)) throw new Error('Expected multipart body');
-          expect<unknown>(Object.fromEntries(init.body.entries())).toEqual(f.payload);
+          expect<unknown>(Object.fromEntries(init.body.entries())).toEqual(expected);
         } else if (f.format === 'form') {
           expect(headers.get('content-type')).toBe('application/x-www-form-urlencoded');
-          expect<unknown>(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual(f.payload);
+          expect<unknown>(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual(expected);
         } else if (f.format === 'text') {
           expect(headers.get('content-type')).toContain('text/plain');
           expect<unknown>(init?.body).toBe(f.payload);
         } else {
           expect(headers.get('content-type')).toBe('application/json');
-          expect(JSON.parse(String(init?.body))).toEqual(f.payload);
+          expect(JSON.parse(String(init?.body))).toEqual(expected);
         }
       } finally {
         fetch.mockRestore();
@@ -369,11 +375,6 @@ for (const [id, f] of Object.entries(fixtures)) {
       } finally {
         fetch.mockRestore();
       }
-    });
-    test('receipts are unsupported, including forged terminal events', () => {
-      expect(adapter.capabilities.supportsDeliveryReceipts).toBe(false);
-      expect(adapter.parseWebhook).toBeUndefined();
-      expect(mod.webhook).toBeUndefined();
     });
   });
 }
@@ -481,3 +482,35 @@ test('Ruach requires a client ID and a single message acknowledgement, including
     fetch.mockRestore();
   }
 });
+
+for (const [id, key, field] of [
+  ['afro-sms', 'AFROSMS_RECEIPT_URL', 'callback'],
+  ['burst-sms', 'BURST_SMS_RECEIPT_URL', 'dlr_callback'],
+  ['smsmode', 'SMSMODE_RECEIPT_URL', 'callbackUrlStatus'],
+  ['kannel', 'KANNEL_RECEIPT_URL', ''],
+]) {
+  test(`${id} sends the configured HTTPS receipt gateway`, async () => {
+    const adapter = ProviderRegistry.getModule(id)?.adapter;
+    if (!adapter) throw Error(id);
+    const f = fixtures[id];
+    const url = 'https://relay.example.com/sms';
+    expect(adapter.hasSetup?.({ ...f.config, [key]: 'http://insecure.example' })).toBe(false);
+    const fetch = spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(typeof f.success === 'string' ? f.success : JSON.stringify(f.success), { status: f.status ?? 200 }),
+    );
+    try {
+      const result = await adapter.send(sms, { ...f.config, [key]: url });
+      expect(result.success).toBe(true);
+      const init = fetch.mock.calls[0][1];
+      if (id === 'kannel') {
+        expect(result.providerMessageId).toMatch(/^[a-f0-9]{20}$/);
+        const headers = new Headers(init?.headers);
+        expect(headers.get('X-Kannel-DLR-Mask')).toBe('3');
+        expect(headers.get('X-Kannel-DLR-Url')).toBe(`${url}?reference=${result.providerMessageId}&status=%d`);
+      } else
+        expect(init?.body instanceof FormData ? init.body.get(field) : JSON.parse(String(init?.body))[field]).toBe(url);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+}

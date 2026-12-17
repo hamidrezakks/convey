@@ -337,7 +337,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.6 `termii` — Termii
 - **Protocol** Termii v3 Switch SMS
 - **Configuration** `TERMII_API_KEY`, `TERMII_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.7 `bandwidth` — Bandwidth SMS
 - **Protocol**: Bandwidth v2 REST API
@@ -357,7 +357,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.10 `gupshup` — Gupshup Enterprise SMS
 - **Protocol** Gupshup Enterprise GatewayAPI 1.1
 - **Configuration** `GUPSHUP_USER_ID`, `GUPSHUP_PASSWORD`, `GUPSHUP_MASK`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.11 `clicksend` — ClickSend SMS
 - **Protocol**: ClickSend v3 REST API
@@ -367,7 +367,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.12 `clickatell` — Clickatell REST API
 - **Protocol** Clickatell REST X-Version 1
 - **Configuration** `CLICKATELL_API_KEY`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.13 `sns` — Amazon Simple Notification Service (SNS SMS)
 - **Protocol**: AWS SDK v3 (`@aws-sdk/client-sns`)
@@ -382,7 +382,7 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.15 `afro-sms` — Afro SMS
 - **Protocol** AfroMessage send API
 - **Configuration** `AFROSMS_API_KEY`, `AFROSMS_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.16 `azure-sms` — Azure Communication Services SMS
 - **Protocol**: Azure REST API / SDK
@@ -402,17 +402,17 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.19 `burst-sms` — Burst SMS
 - **Protocol** Kudosity TransmitSMS send-sms.json
 - **Configuration** `BURST_SMS_API_KEY`, `BURST_SMS_API_SECRET`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.20 `cm-telecom` — CM.com
 - **Protocol** CM.com Business Messaging v1.0
 - **Configuration** `CM_TELECOM_PRODUCT_TOKEN`, `CM_TELECOM_FROM`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.21 `eazy-sms` — Eazy SMS
 - **Protocol** Spotler Message API v3 (Eazy SMS)
 - **Configuration** `EAZYSMS_API_KEY`, `EAZYSMS_CHANNEL_ID`, optional `EAZYSMS_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.22 `firetext` — Firetext UK SMS
 - **Protocol**: Firetext REST API
@@ -432,57 +432,57 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.25 `imedia` — iMedia SMS
 - **Protocol** iMedia Mobile Branding SMSBrandname SendSMS
 - **Configuration** `IMEDIA_TOKEN`, `IMEDIA_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.26 `isend-sms` — iSend SMS
 - **Protocol** iSendSMS messages v1
 - **Configuration** `ISEND_SMS_API_KEY`, `ISEND_SMS_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.27 `isendpro-sms` — iSendPro SMS
 - **Protocol** iSendPro REST JSON /cgi-bin/sms
 - **Configuration** `ISENDPRO_API_KEY`, `ISENDPRO_SENDER`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.28 `kannel` — Kannel SMS Gateway
 - **Protocol** Kannel 1.4 sendsms HTTP POST
 - **Configuration** `KANNEL_GATEWAY_URL`, `KANNEL_USERNAME`, `KANNEL_PASSWORD`, `KANNEL_FROM`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.29 `maqsam` — Maqsam SMS
 - **Protocol** Maqsam SMS v2
 - **Configuration** `MAQSAM_ACCESS_KEY_ID`, `MAQSAM_ACCESS_SECRET`, `MAQSAM_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.30 `mobishastra` — MobiShastra SMS
 - **Protocol** MobiShastra sendsms_api_json
 - **Configuration** `MOBISHASTRA_USERNAME`, `MOBISHASTRA_PASSWORD`, `MOBISHASTRA_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.31 `ring-central` — RingCentral SMS
 - **Protocol** RingCentral JWT OAuth and REST v1.0 SMS
 - **Configuration** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_SERVER_URL`, `RINGCENTRAL_JWT_TOKEN`, `RINGCENTRAL_FROM_NUMBER`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.32 `ruach-sms` — Ruach SMS
 - **Protocol** Ruach Notify SendSMS v2
 - **Configuration** `RUACH_SMS_API_KEY`, `RUACH_SMS_CLIENT_ID`, `RUACH_SMS_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.33 `sendchamp` — Sendchamp SMS
 - **Protocol** Sendchamp SMS v1
 - **Configuration** `SENDCHAMP_PUBLIC_KEY`, `SENDCHAMP_ROUTE_ID`, `SENDCHAMP_SENDER_NAME`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.34 `simpletexting` — SimpleTexting SMS
 - **Protocol** SimpleTexting v2 messages
 - **Configuration** `SIMPLETEXTING_API_KEY`, `SIMPLETEXTING_FROM_NUMBER`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.35 `sms-central` — SMS Central Australia
 - **Protocol** SMS Central Australia v3.0
 - **Configuration** `SMSCENTRAL_USERNAME`, `SMSCENTRAL_PASSWORD`, `SMSCENTRAL_FROM`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.36 `sms77` — sms77.io
 - **Protocol**: sms77 REST API
@@ -492,12 +492,12 @@ For any provider integration, credentials and parameters are resolved using the 
 ### 4.37 `smsmode` — smsmode France
 - **Protocol** smsmode REST SMS v1
 - **Configuration** `SMSMODE_ACCESS_TOKEN`, `SMSMODE_FROM`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.38 `unifonic` — Unifonic SMS
 - **Protocol** Unifonic REST SMS messages
 - **Configuration** `UNIFONIC_APP_SID`, `UNIFONIC_SENDER_ID`
-- **Delivery receipts** Unsupported
+- **Delivery receipts** [Signed gateway](https://convey.kks.sh/docs/webhooks/#signed-sms-receipts)
 
 ### 4.39 `infobip` (SMS) — Infobip SMS
 - **Protocol**: Infobip Omnichannel REST API

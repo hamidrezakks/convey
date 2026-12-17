@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { MobishastraSmsAdapter } from './mobishastra.adapter';
 import { mobishastraMock } from './mobishastra.mock';
 
@@ -9,7 +10,8 @@ export const mobishastraSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: mobishastraMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, mobishastraMock),
 };
 
 export * from './mobishastra.adapter';

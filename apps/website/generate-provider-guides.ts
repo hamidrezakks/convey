@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { COMPLETE_88_PROVIDER_CATALOG, OUTBOUND_SMS_PROVIDERS } from '@convey/shared';
-import { setup } from './provider-setup';
+import { setup, smsReceiptSetup } from './provider-setup';
 import { isRequired, providers, type WebsiteProvider } from './src/lib/providers';
 
 const root = new URL('./content/docs/integrations/', import.meta.url);
@@ -53,7 +53,13 @@ function guide(p: WebsiteProvider) {
       ...(OUTBOUND_SMS_PROVIDERS.includes(p.id)
         ? [
             '',
-            '**Outbound SMS only.** Use one recipient in international format and plain text. Convey checks the gateway response for acceptance. Delivery receipts, media and bulk submission are unsupported.',
+            'Use one international recipient and plain text. Send acceptance leaves the message dispatched until a terminal report arrives.',
+            '',
+            '## Delivery receipts',
+            '',
+            smsReceiptSetup[p.id],
+            '',
+            `Set ${code(`CONVEY_WEBHOOK_SECRET_${p.id.toUpperCase().replaceAll('-', '_')}`)} on the server and your [trusted gateway](/docs/webhooks#signed-sms-receipts). Have the gateway sign and POST the report to ${code(`/v1/webhooks/${p.id}/status`)}.`,
           ]
         : []),
       '',

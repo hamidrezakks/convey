@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { GupshupSmsAdapter } from './gupshup.adapter';
 import { gupshupMock } from './gupshup.mock';
 
@@ -9,7 +10,8 @@ export const gupshupSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: gupshupMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, gupshupMock),
 };
 
 export * from './gupshup.adapter';

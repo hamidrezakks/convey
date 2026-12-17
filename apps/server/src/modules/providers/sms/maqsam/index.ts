@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { MaqsamSmsAdapter } from './maqsam.adapter';
 import { maqsamMock } from './maqsam.mock';
 
@@ -9,7 +10,8 @@ export const maqsamSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: maqsamMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, maqsamMock),
 };
 
 export * from './maqsam.adapter';

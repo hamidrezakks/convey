@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { UnifonicSmsAdapter } from './unifonic.adapter';
 import { unifonicMock } from './unifonic.mock';
 
@@ -9,7 +10,8 @@ export const unifonicSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: unifonicMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, unifonicMock),
 };
 
 export * from './types';

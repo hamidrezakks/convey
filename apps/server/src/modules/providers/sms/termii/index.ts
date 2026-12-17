@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { TermiiSmsAdapter } from './termii.adapter';
 import { termiiMock } from './termii.mock';
 
@@ -9,7 +10,8 @@ export const termiiSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: termiiMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, termiiMock),
 };
 
 export * from './termii.adapter';

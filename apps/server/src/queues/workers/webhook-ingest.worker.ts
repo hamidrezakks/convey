@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { OUTBOUND_SMS_PROVIDERS } from '@convey/shared';
 import { Worker } from 'bullmq';
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -299,6 +300,8 @@ export async function findCorrelatedAttempt(
     .limit(1);
 
   if (attempts.length > 0) return attempts[0];
+
+  if (OUTBOUND_SMS_PROVIDERS.includes(effectiveProviderId)) return undefined;
 
   // Secondary fallback: Check if providerMessageId is the internal public message ID
   const isPublicId = providerMessageId.startsWith('msg_');

@@ -4,7 +4,7 @@ export function isNativeProviderIncomplete(providerId: string): boolean {
   return (INCOMPLETE_NATIVE_PROVIDERS as readonly string[]).includes(providerId);
 }
 
-/** Single-recipient SMS submission only. No inbound receipt support. */
+/** Single-recipient SMS adapters using signed gateway delivery reports. */
 export const OUTBOUND_SMS_PROVIDERS: readonly string[] = [
   'afro-sms',
   'burst-sms',

@@ -1,4 +1,5 @@
 import type { ProviderModule } from '../../core/provider-module';
+import { withSmsReceipts } from '../receipts';
 import { RuachSmsSmsAdapter } from './ruach-sms.adapter';
 import { ruachSmsMock } from './ruach-sms.mock';
 
@@ -9,7 +10,8 @@ export const ruachSmsSmsModule: ProviderModule = {
   channel: adapter.channel,
   capabilities: adapter.capabilities,
   adapter: adapter,
-  mock: ruachSmsMock,
+  webhook: adapter.webhook,
+  mock: withSmsReceipts(adapter.id, ruachSmsMock),
 };
 
 export * from './ruach-sms.adapter';
