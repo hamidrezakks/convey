@@ -1,0 +1,88 @@
+---
+title: Templates and localization
+description: Preview an SMS, publish a versioned template, and test language fallback before changing production copy.
+---
+
+# Templates and localization
+
+Use a template when several callers need the same copy. In this example the application owns the order number and Convey stores the wording. Rendering produces text without submitting a message.
+
+Use a local test team and a regular tenant developer key. Templates are shared configuration, so sandbox-only keys cannot access these routes. The examples assume `CONVEY_API_KEY` is available in the shell.
+
+## Preview without saving
+
+```bash
+templates=http://localhost:3000/v1/templates
+curl --fail-with-body "$templates/render" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "channel": "sms",
+    "templateSpec": {"sms": {"body": "Order {{orderId}} is ready."}},
+    "variables": {"orderId": "A42"}
+  }'
+```
+
+Look for `rendered.body` equal to `Order A42 is ready.` A stored SMS template uses `sms.body`. When sending plain SMS content through the [message API](/docs/api-reference), put the resulting string in `content.text`.
+
+## Save a reusable version
+
+Run this once on a fresh test team. Including `initialVersion` publishes it immediately. To start with an unpublished template, omit that property and create a draft in the next step.
+
+```bash
+curl --fail-with-body "$templates" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "slug": "order-ready",
+    "name": "Order ready for collection",
+    "category": "transactional",
+    "defaultLocale": "en-US",
+    "initialVersion": {
+      "version": "1",
+      "channels": {"sms": {"body": "Order {{orderId}} is ready."}},
+      "translations": {"de": {"sms": {"body": "Bestellung {{orderId}} ist bereit."}}}
+    }
+  }'
+```
+
+Expect HTTP 201. If the slug already exists, inspect `GET /v1/templates/order-ready` before making changes.
+
+## Test the locale that actually rendered
+
+```bash
+curl --fail-with-body "$templates/render" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "templateSlug": "order-ready",
+    "channel": "sms",
+    "locale": "de-AT",
+    "variables": {"orderId": "A42"}
+  }'
+```
+
+For `de-AT` the resolver tries the requested spelling, the alternate separator `de_AT`, then `de` before the default locale and its language. A matching translation overrides only the fields it supplies. Without a match the base copy remains.
+
+| Requested locale | Expected `rendered.localeUsed` | Expected `rendered.body` |
+| --- | --- | --- |
+| `de-AT` | `de` | Bestellung A42 ist bereit. |
+| `fr-FR` | `en-US` | Order A42 is ready. |
+
+## Review a change before publishing
+
+1. Send the following JSON to `POST /v1/templates/order-ready/versions` using the same headers. A version has its own channel definitions and translations.
+2. Call the render endpoint again with `"version": "2"` alongside `templateSlug`. Check both locales. Omit `version` to compare with the published text.
+3. When the copy is approved, send `{"version":"2"}` to `POST /v1/templates/order-ready/publish`. Render again without a version to confirm which copy new callers see.
+
+```json
+{
+  "version": "2",
+  "publishImmediately": false,
+  "changeSummary": "Add the collection point",
+  "channels": {"sms": {"body": "Collect order {{orderId}} at reception."}},
+  "translations": {"de": {"sms": {"body": "Bestellung {{orderId}} am Empfang abholen."}}}
+}
+```
+
+If rendering fails, check the slug, selected version and channel independently. A missing published version prevents an unpinned render. A translation for email cannot supply a missing SMS body. Test long substitutions and non-ASCII copy because message length can affect [SMS cost estimates](/docs/budgets).

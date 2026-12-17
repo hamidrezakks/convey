@@ -1,0 +1,63 @@
+---
+title: Message lifecycle and retries
+description: Follow one message from acceptance to receipts, recover from HTTP timeouts, and handle mixed bulk outcomes.
+---
+
+# Message lifecycle and retries
+
+Suppose your checkout submits an order confirmation and the connection closes before the response arrives. Sending the same order with a new key risks two confirmations. Save the original request and its idempotency key with the order before the first attempt.
+
+## Decide what to retry
+
+| Result | Next action |
+| --- | --- |
+| `202` with a message ID | Persist the ID and follow delivery. Stop retrying the submission. |
+| Connection timeout or lost response | Retry the identical request with the same key, team and environment. Bound the number of attempts. |
+| `409 IDEMPOTENCY_CONFLICT` | Compare with the saved payload. If the first attempt is still running, wait before trying again. Investigate changed payloads before issuing a new key. |
+| `400` validation error | Inspect `error.details` and fix the indicated field. |
+| `503` with `Retry-After` | Respect the delay and spread retries across clients to avoid another burst. |
+| Provider timeout after acceptance | Investigate the existing message and any cost reservation before considering replay. |
+
+The default idempotency window is 24 hours. After expiry or loss of the Redis records, the same key may create new work. Reconcile against your saved message IDs and business events first. Keep generated fields such as `scheduledAt` fixed across retries.
+
+## Inspect the message
+
+Use the same team credential and environment that submitted the message. Set `MESSAGE_ID` to the public `msg_` value from the acceptance response.
+
+```bash
+base="http://localhost:3000/v1/messages/$MESSAGE_ID"
+curl --fail-with-body "$base?include=timeline" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+curl --fail-with-body "$base/trace" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+```
+
+The first request places events alongside status. For a smaller event-only response, use `GET /v1/messages/:messageId/timeline`. Compare each event's `channel`, `event`, and `at` fields when a fallback uses another channel.
+
+| State | Interpretation |
+| --- | --- |
+| `accepted` | Convey persisted the message and outbox work. |
+| `scheduled` | Processing is planned for a future time. |
+| `dispatched` | Processing has advanced to dispatch. Wait for channel evidence before counting delivery. |
+| `delivered`, `opened`, `read` | The system recorded a delivery or engagement event. Coverage depends on the channel and provider. |
+| `failed`, `bounced` | Inspect the attempt and any fallback before deciding whether to resend. |
+| `expired`, `cancelled` | Check the time window or cancellation and confirm the business event is still relevant. |
+
+These states are possible outcomes. A given channel may never emit engagement events. For ongoing tracking, consume [signed webhooks](/docs/webhooks) and reconcile missing or out-of-order events against the status endpoint.
+
+## Handle a mixed bulk response
+
+A bulk request can return HTTP 202 while individual items fail. Keep the original input order and correlate each item by `index`. For example, if items 0 and 2 succeeded and item 1 failed validation, save both successful IDs and correct only item 1.
+
+```typescript
+for (const { index, statusCode, body } of result.items) {
+  const request = messages[index];
+  if (statusCode === 202) {
+    await saveAcceptance(request.idempotencyKey, body.messageId);
+  } else {
+    await recordFailure(request.idempotencyKey, statusCode, body.error?.code);
+  }
+}
+```
+
+The persistence functions above belong to your application. If the entire response is lost, keep every original per-item key. The [API reference](/docs/api-reference) describes the bulk envelope and [troubleshooting](/docs/troubleshooting) covers failed delivery after acceptance.

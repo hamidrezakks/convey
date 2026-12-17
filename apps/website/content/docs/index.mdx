@@ -14,6 +14,16 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
   Convey is pre-release (`v1` contracts are stabilized in [docs/operations/v1-contracts.md](https://github.com/hamidrezakks/convey/blob/main/docs/operations/v1-contracts.md)). Current qualification targets a single regional deployment with mock providers and focused offline contract suites (`Resend` and `Twilio`); `HTTP 202` means durable outbox acceptance, not recipient delivery.
 </Callout>
 
+## Choose a starting point
+
+| I want to… | Start here | Then try |
+| --- | --- | --- |
+| Run a first send without a provider | [Quickstart](/docs/quickstart) | [Sandbox testing](/docs/sandbox) |
+| Integrate an application | [API keys and team access](/docs/authentication) | [Message lifecycle and retries](/docs/message-lifecycle) |
+| Personalize copy in multiple languages | [Templates and localization](/docs/templates) | [Channel payloads](/docs/channel-examples) |
+| Control provider spend | [Provider directory](/docs/providers) | [Budgets and cost reservations](/docs/budgets) |
+| Investigate a missing message | [Troubleshooting and replay](/docs/troubleshooting) | [Monitoring and alerts](/docs/observability) |
+
 ## Core Building Blocks
 
 <Cards>
@@ -35,7 +45,7 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 <Cards>
   <Card title="Quickstart" href="/docs/quickstart">
-    Run the 30-second zero-dependency gateway simulator or start local services and accept your first message.
+    Try the local gateway simulator or start the API and track your first message.
   </Card>
   <Card title="Core Examples (4 Languages)" href="/docs/examples">
     Copy-paste cURL, TypeScript, Python, and Go snippets for Go Gateway, OTP idempotency, email templates, bulk 500, and traces.

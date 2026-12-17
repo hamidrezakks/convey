@@ -1,0 +1,64 @@
+---
+title: Budgets and cost reservations
+description: Configure a monthly team cap, calculate available spend, and reconcile uncertain provider charges.
+---
+
+# Budgets and cost reservations
+
+Convey checks a team's budget when the worker knows which provider it will call. An HTTP 202 can therefore be followed by a budget rejection. Put the check for delivery outcomes in your [message tracking](/docs/message-lifecycle) flow.
+
+## Set a monthly policy
+
+First configure a provider price with `unitCost` and `baseCurrency` or `config.pricing` during [registration](/docs/providers). Use rates from your own account. The figures below are illustrative.
+
+Use a platform administrator key and a registered test team. Read the existing policy before replacing it.
+
+```bash
+budget=http://localhost:3000/v1/admin/budgets/local-team
+curl --fail-with-body "$budget" \
+  -H "Authorization: Bearer $CONVEY_ADMIN_KEY"
+```
+
+This example sets a hard cap of 100 USD for the current team's monthly policy. A soft cap tracks usage while allowing additional reservations.
+
+```bash
+curl --fail-with-body -X PUT "$budget" \
+  -H "Authorization: Bearer $CONVEY_ADMIN_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"monthlyBudget":100,"currency":"USD","hardStop":true}'
+```
+
+Amounts support four decimal places. Use a supported currency and a nonnegative cap below 100,000,000. Once accounting starts, changing the currency would relabel historical amounts and is rejected.
+
+## Work through a reservation
+
+| Step | Committed | Reserved | Remaining |
+| --- | ---: | ---: | ---: |
+| Existing activity | 72.00 | 8.00 | 20.00 |
+| Worker reserves 12.00 | 72.00 | 20.00 | 8.00 |
+| Provider accepts the request | 84.00 | 8.00 | 8.00 |
+
+A concurrent request for 9.00 would exceed the cap once the 12.00 reservation exists. Settlement transfers the estimate from reserved to committed, so remaining funds stay at 8.00. A confirmed rejection that releases 12.00 would instead restore 20.00 of headroom.
+
+- The worker reserves funds in a short database transaction before the network call. Each hold keeps its original exchange rate and UTC month through settlement.
+- Lowering a limit cannot undo earlier sends or reservations. A hard cap blocks new positive estimates that exceed it. Zero-cost routes can still proceed.
+- Recipient count and SMS segmentation can raise the estimate. Sandbox sends bypass production accounting. Compare estimates with provider invoices separately.
+
+## Investigate a hold
+
+```bash
+curl --fail-with-body "$budget/holds" \
+  -H "Authorization: Bearer $CONVEY_ADMIN_KEY"
+```
+
+A network timeout or partial multi-recipient failure can leave a reservation open. Holds do not expire automatically. A hold older than an hour needs investigation, even if the API and workers look healthy.
+
+| Evidence | Decision |
+| --- | --- |
+| Provider confirms acceptance or charge | Commit the original estimate. |
+| Provider confirms no acceptance or charge | Release the reservation. |
+| Outcome unclear or only part of a fan-out is accounted for | Keep the hold and collect more evidence. |
+
+A platform administrator records the decision at `POST /v1/admin/budgets/:team/holds/:id/reconcile`. Supply `outcome` as `committed` or `released` and a `reason` of 10–2,000 characters with a reference to the evidence. Avoid recipient data in that note. Repeating the same outcome is idempotent. A conflicting outcome is rejected.
+
+An intentional replay starts another execution with its own cost exposure. Resolve uncertain acceptance before [replaying a failed message](/docs/troubleshooting).

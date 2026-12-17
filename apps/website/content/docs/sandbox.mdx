@@ -1,0 +1,61 @@
+---
+title: Sandbox testing
+description: Send a simulated order confirmation, inspect its history, and test duplicate requests without contacting a vendor.
+---
+
+# Sandbox testing
+
+Use the [gateway simulator](/docs/gateway) to try recipient lookup without infrastructure. Use the Convey sandbox when you want to exercise your own API, database, queue, and workers. Sandbox dispatch skips external delivery and production budget reservations.
+
+## Send one synthetic message
+
+Start the local API and workers using the [quickstart](/docs/quickstart). Issue a [sandbox developer key](/docs/authentication) for `local-team` and set `CONVEY_SANDBOX_KEY`. The function checks for a test key before making the request.
+
+```bash
+export CONVEY_URL=http://localhost:3000
+send_test() {
+  case "$CONVEY_SANDBOX_KEY" in
+    sk_test_*) echo "Using a test credential" ;;
+    *) echo "Set CONVEY_SANDBOX_KEY to your test credential" >&2; return 1 ;;
+  esac
+  curl -sS -i "$CONVEY_URL/v1/messages" \
+    -H "Authorization: Bearer $CONVEY_SANDBOX_KEY" \
+    -H 'Content-Type: application/json' \
+    -d '{
+      "team": "local-team",
+      "userId": "test-customer-42",
+      "idempotencyKey": "order-42-confirmation-v1",
+      "category": "transactional",
+      "country": "US",
+      "recipients": {"email": "customer@example.com"},
+      "channels": [{
+        "channel": "email",
+        "content": {"subject": "Order 42", "text": "We received your order."}
+      }]
+    }'
+}
+send_test
+```
+
+Expect `202 Accepted` with a public `messageId`. Save that ID. The standard send path is `/v1/messages` in both environments. A test key selects sandbox mode automatically. A regular key can opt into sandbox mode with `X-Convey-Sandbox: true`. With that approach, repeat the header on status requests too.
+
+## Inspect the result
+
+```bash
+MESSAGE_ID='replace-with-the-returned-messageId'
+curl --fail-with-body "$CONVEY_URL/v1/messages/$MESSAGE_ID/timeline" \
+  -H "Authorization: Bearer $CONVEY_SANDBOX_KEY"
+
+curl --fail-with-body "$CONVEY_URL/v1/sandbox/messages" \
+  -H "Authorization: Bearer $CONVEY_SANDBOX_KEY"
+```
+
+The timeline belongs to one message. The list endpoint returns up to 100 team sandbox records created within the past 30 days. Use the individual message ID for a precise lookup. Simulated results cannot validate a vendor credential, carrier receipt, or invoice.
+
+## Exercise duplicate handling
+
+1. Run `send_test` again after the first response. While the saved response exists, the same request returns the same message ID.
+2. Change only the subject in the function and redefine it. Send again with the original key. Expect `409 IDEMPOTENCY_CONFLICT`.
+3. Give the revised test a new idempotency key and send it as a separate operation.
+
+Sandbox and production have separate idempotency scopes. Reusing a test key's request payload with a live credential can create a real send. Use [delivery tracking](/docs/message-lifecycle) to decide when a retry is appropriate.

@@ -4,9 +4,13 @@
     "index",
     "---Getting Started---",
     "quickstart",
+    "authentication",
+    "sandbox",
     "architecture",
     "configuration",
     "---Examples & Recipes---",
+    "message-lifecycle",
+    "templates",
     "examples",
     "channel-examples",
     "cookbook",
@@ -19,6 +23,9 @@
     "sdks",
     "---Operations & Scale---",
     "deployment",
+    "budgets",
+    "observability",
+    "troubleshooting",
     "benchmarks"
   ]
 }

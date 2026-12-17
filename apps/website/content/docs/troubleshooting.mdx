@@ -1,0 +1,69 @@
+---
+title: Troubleshooting and dead-letter replay
+description: Diagnose missing messages, delayed sends and failed receipts, then preview a correction before replay.
+---
+
+# Troubleshooting and dead-letter replay
+
+Start with one affected order. Record the public message ID, team, sandbox flag, submission time in UTC, channel, and HTTP status. Keep credentials, recipient addresses, and message bodies out of incident reports.
+
+## Locate the failure
+
+| Symptom | First check | Next step |
+| --- | --- | --- |
+| No HTTP response | Did the client persist an idempotency key and the exact payload? | Follow the [retry decision table](/docs/message-lifecycle) before submitting again. |
+| `401` or `403` | Inspect `GET /v1/auth/session` with the calling key. | Check the [role and team](/docs/authentication) against the route and payload. |
+| Bulk call returned `202` but some items are missing | Inspect each item's `statusCode` and `body`. | Use `index` to find the original input. Keep successful message IDs. |
+| `202` but no external delivery | Check `isSandbox`, `scheduledAt` and `expiresAt`. | A simulated send stays local. For a due production message, inspect its timeline. |
+| Message stays accepted | Compare outbox age and depth with worker availability. | Check queue connectivity and that workers use the API's database and Redis namespace. |
+| One channel repeatedly fails | Inspect the provider status, sender configuration, price and available funds. | Check [adapter readiness](/docs/providers) and [budget holds](/docs/budgets). |
+| Provider accepted but no delivery event arrived | Determine whether this adapter supports the receipt, then check callback ingress. | Verify the vendor signature and correlation separately from [customer webhook delivery](/docs/webhooks). |
+
+## Investigate a delayed send
+
+Compare all timestamps in UTC. For a message scheduled two hours ahead, the absence of an immediate delayed queue job is expected. Longer schedules stay in PostgreSQL until the promoter moves them into the 30-minute queue window. Once due, check the promoter, relay, worker role, and [operational metrics](/docs/observability).
+
+For an expired verification code, start a new verification flow if the user still needs one. Replaying the old code can deliver a value the application no longer accepts.
+
+## Inspect failed messages
+
+The dead-letter queue (DLQ) lists failures in the caller's scope. Use the original environment. The example below assumes a regular credential and a local deployment.
+
+```bash
+api=http://localhost:3000/v1
+curl --fail-with-body "$api/dlq?limit=20&offset=0" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+
+curl --fail-with-body "$api/messages/$MESSAGE_ID/timeline" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+```
+
+Set `MESSAGE_ID` to the affected public ID before the second command. The list defaults to 50 entries and accepts up to 200 per request. Inspect related fallback attempts too. A successful alternate channel may already have satisfied the original request.
+
+## Preview a correction
+
+For a synthetic failed email where the address was wrong, verify the intended recipient and current suppression status. This example requests a preview only.
+
+```bash
+curl --fail-with-body "$api/dlq/replay-mutated" \
+  -H "Authorization: Bearer $CONVEY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "messageIds": ["msg_01J0N7C0W7X2R6S8V9Q9B1E4G3"],
+    "dryRun": true,
+    "mutations": {
+      "recipients": {"email": "corrected@example.com"},
+      "metadata": {"remediationReason": "Verified test address correction"}
+    }
+  }'
+```
+
+Replace the example ID with one from the failed list. Review the preview for the expected message and mutation. If a provider might already have accepted the original request, pause and reconcile that uncertainty before proceeding.
+
+## Choose a recovery action
+
+- **The original payload is correct.** After fixing the external cause, `POST /v1/dlq/replay` with a `messageIds` array starts a new execution. This endpoint does not offer a preview.
+- **The payload needs correction.** Only after reviewing the preview, repeat the mutated request with `dryRun` set to `false`. The [cookbook](/docs/cookbook) shows the full workflow.
+- **Delivery is uncertain, consent changed, or the message is obsolete.** Leave the failure for review. A replay can contact the recipient again and reserve additional funds.
+
+Verify recovery on one message before expanding the batch. Check its new timeline events, outstanding reservations, and any expected webhook. Record the evidence and decision alongside the incident.

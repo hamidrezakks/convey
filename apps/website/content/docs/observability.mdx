@@ -1,0 +1,78 @@
+---
+title: Monitoring and alerts
+description: Check readiness, measure API latency with Prometheus, and distinguish queue backlog from delivery failures.
+---
+
+# Monitoring and alerts
+
+Track three separate questions. Can the API accept a request? Are workers picking up due messages? What outcome did each provider report? A fast HTTP response answers only the first question.
+
+## Check a local instance
+
+```bash
+base=http://localhost:3000
+curl -i "$base/health/liveness"
+curl -i "$base/health/readiness"
+curl -i "$base/health"
+curl --fail-with-body "$base/metrics" | grep '^convey_' | head -30
+```
+
+Use liveness to check the process and readiness to decide whether it should receive traffic. On a readiness 503, inspect the combined health response and the instance's database and Redis connectivity. The static website's `/healthz` only verifies the website.
+
+## Connect Prometheus
+
+Add this job to your Prometheus configuration. Replace `convey-api:3000` with a reachable internal address. Keep the metrics endpoint on a restricted network.
+
+```yaml
+scrape_configs:
+  - job_name: convey
+    scrape_interval: 15s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["convey-api:3000"]
+```
+
+Check `up{job="convey"}` first. A missing target can mean a service discovery problem. A zero means the scrape failed. With a healthy scrape, check `convey_operational_metrics_available` before trusting database-backed gauges. A failed refresh may leave the last good values in place.
+
+## Build the first dashboard with PromQL
+
+**HTTP requests per second by route and status**
+
+```text
+sum by (path, status) (rate(convey_http_requests_total[5m]))
+```
+
+Look for a burst of 401 or 403 responses after key rotation, or 503 responses while dependencies recover. Paths use route templates to keep individual recipient and resource identifiers out of labels.
+
+**HTTP p95 response time in seconds**
+
+```text
+histogram_quantile(
+  0.95,
+  sum by (le, path) (rate(convey_http_request_duration_seconds_bucket[5m]))
+)
+```
+
+Compare single sends and bulk requests separately. For recipient latency, correlate the original acceptance time with subsequent [timeline events](/docs/message-lifecycle).
+
+**Oldest due message on instances with a successful metrics refresh**
+
+```text
+convey_outbox_oldest_due_seconds
+  and on (job, instance) (convey_operational_metrics_available == 1)
+```
+
+Compare this age with `convey_outbox_due_messages`. A short spike after a batch can drain normally. If both continue rising, inspect the outbox relay and queue connection. When replicas report the same database backlog, summing them counts that backlog more than once.
+
+## Interpret operational gauges
+
+| Signal | What to check |
+| --- | --- |
+| `convey_messages_failed_last_hour` | Group recent failures by provider and channel before changing retry settings. |
+| `convey_messages_delivered_last_hour` | Compare with comparable cohorts. The window uses message creation time. |
+| `convey_retry_attempts_last_hour` | Check provider throttling and recent errors. |
+| `convey_budget_stale_reservations` | Investigate holds older than one hour using the [budget guide](/docs/budgets). |
+
+These are gauges. Applying `rate()` to a rolling count can turn events aging out of the window into misleading changes. An open provider circuit also describes one process. Check other replicas before declaring a provider-wide outage.
+
+Start with the [alert rules](https://github.com/hamidrezakks/convey/blob/main/docs/operations/prometheus-rules.yml) and [incident runbook](https://github.com/hamidrezakks/convey/blob/main/docs/operations/incident-runbook.md). Tune durations against your traffic, then test both alert firing and recovery with the intended receiver.

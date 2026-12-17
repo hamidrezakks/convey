@@ -1,13 +1,42 @@
 ---
 title: Quickstart & Installation
-description: Try the 30-second zero-dependency gateway simulator, or start Convey locally with PostgreSQL 18, Redis, and scoped API credentials.
+description: Try a simulated send, then start the local API and track a message with a team credential.
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
+# Quickstart & Installation
 
-<Callout type="info" title="30-second zero-dependency tryout">
-  Test the message contract immediately before starting PostgreSQL or Redis: run `bun run mock:gateway` from the repository root, then run `bun apps/gateway/examples/send.ts` against the printed URL with `CONVEY_API_KEY=demo-key`.
-</Callout>
+Choose how much of Convey you want to run.
+
+| Goal | What you need | Where the message goes |
+| --- | --- | --- |
+| Try a user ID lookup and a bulk send | Bun and Go | Local gateway simulator |
+| Test the API and workers | Bun, PostgreSQL, Redis and a test key | [Sandbox](/docs/sandbox) |
+| Verify a real integration | Running stack, regular key, configured provider and approved recipient | External provider |
+
+## Try the gateway simulator
+
+From the repository checkout, use Bun 1.4.5 and the Go toolchain specified in `apps/gateway/go.mod`. The simulator starts a gateway, a fake customer directory, and a mock Convey endpoint. It needs no provider account or database.
+
+In the first terminal, run the simulator and keep it open.
+
+```bash
+bun run mock:gateway
+```
+
+In a second terminal at the repository root, replace the example URL with the full address printed after `Mock gateway`. Keep these demo variables local to the commands.
+
+```bash
+GATEWAY_URL=http://127.0.0.1:REPLACE_WITH_PRINTED_PORT
+GATEWAY_URL="$GATEWAY_URL" CONVEY_API_KEY=demo-key REQUEST_KEY=example-order-001 \
+  bun apps/gateway/examples/send.ts
+
+GATEWAY_URL="$GATEWAY_URL" CONVEY_API_KEY=demo-key REQUEST_KEY=example-campaign-001 \
+  bun apps/gateway/examples/send.ts --bulk
+```
+
+The single example resolves `alice` and returns HTTP 202 with a mock message ID and state `accepted`. The bulk example resolves `alice` and `bob` and returns two items with `total: 2`. The simulator uses a simplified response. The [server bulk API](/docs/api-reference) also reports each item's index and status code.
+
+Stop the simulator with Ctrl-C. If you only need recipient lookup, continue with the [gateway guide](/docs/gateway). To exercise durable storage and real workers, start the local stack below.
 
 ## Prerequisites
 
@@ -54,7 +83,9 @@ bun apps/server/scripts/create-api-key.ts local-tenant local-team application DE
 
 The insertion trigger registers `local-team` to `local-tenant` and prevents duplicate team ownership across tenants. The CLI prints an `sk_live_` secret once and stores only its hash—export it as `CONVEY_API_KEY` in your shell and keep it out of source control.
 
-Passing `sandbox` as the final argument creates an `sk_test_` sandbox key restricted to `/v1/sandbox` routes; `production` creates a standard API credential even when running locally with `NODE_ENV=development`.
+For a first test, use the [sandbox walkthrough](/docs/sandbox). Passing `sandbox` as the final argument issues a test key that forces sandbox dispatch through the standard `/v1/messages` endpoint. Check the current scope with [GET /v1/auth/session](/docs/authentication).
+
+A `production` credential can reach real providers even under `NODE_ENV=development`. Before running the next example, replace the sample phone number with an approved test recipient on your provider account.
 
 ## Accept your first message
 
@@ -71,7 +102,7 @@ curl --fail-with-body -X POST http://localhost:3000/v1/messages \
     "category": "transactional",
     "country": "US",
     "priority": "normal",
-    "recipients": { "phone": "+14155552671" },
+    "recipients": { "phone": "+12025550123" },
     "channels": [
       { "channel": "sms", "content": { "text": "Hello from Convey" } }
     ]
@@ -88,7 +119,17 @@ curl --fail-with-body -X POST http://localhost:3000/v1/messages \
 }
 ```
 
-Poll `GET /v1/messages/:messageId` with the same credential, explore the [4-language examples](/docs/examples), or resolve recipients automatically by `userId` with the [Go gateway](/docs/gateway).
+## Check what happened
+
+Copy the public message ID from your response. The timeline can initially be empty while the worker picks up the request.
+
+```bash
+MESSAGE_ID='replace-with-the-returned-messageId'
+curl --fail-with-body "http://localhost:3000/v1/messages/$MESSAGE_ID?include=timeline" \
+  -H "Authorization: Bearer $CONVEY_API_KEY"
+```
+
+If the request timed out, follow [message lifecycle and retries](/docs/message-lifecycle) before submitting another send. If the API accepted the message but the recipient received nothing, start with [troubleshooting](/docs/troubleshooting).
 
 ## Start the operator console
 

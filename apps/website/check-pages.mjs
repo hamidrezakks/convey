@@ -32,6 +32,12 @@ for (const file of await readdir(new URL('./content/docs/', import.meta.url))) {
   const path = `llms/${file.slice(0, -1)}`;
   assert.ok(index.includes(`(https://convey.kks.sh/${path})`), path);
   const markdown = await read(path);
+  const slug = file.slice(0, -4);
+  const html = await read(slug === 'index' ? 'docs/index.html' : `docs/${slug}/index.html`);
+  assert.match(html, /<h1\b/);
+  for (const [, target] of markdown.matchAll(/\]\(https:\/\/convey\.kks\.sh\/(llms\/[\w-]+\.md)/g)) {
+    assert.ok(index.includes(`(https://convey.kks.sh/${target})`), `${file} links to missing ${target}`);
+  }
   assert.match(markdown, /^# /);
   assert.ok(full.includes(markdown), path);
   const source = await readFile(new URL(`./content/docs/${file}`, import.meta.url), 'utf8');

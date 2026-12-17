@@ -21,6 +21,8 @@ Tenant requests use `Authorization: Bearer <api-key>`. Stored credentials determ
 
 Idempotency is a required **body field** for message sends. Reuse the same key and payload for retries within the configured retention window (24 hours by default). A conflicting payload returns `409`; retention expiry can permit new work.
 
+Use [API keys and team access](/docs/authentication) to inspect a credential with `GET /v1/auth/session`. For a first request that cannot reach a vendor, follow [sandbox testing](/docs/sandbox).
+
 ## Send a message
 
 `POST /v1/messages`
@@ -89,6 +91,8 @@ A successful immediate acceptance returns `202`:
 }
 ```
 
+For a partially successful batch, match each result to the input by `index`. See [retry decisions and mixed bulk responses](/docs/message-lifecycle).
+
 ## Status and related routes
 
 | Method and route | Purpose |
@@ -106,6 +110,16 @@ A successful immediate acceptance returns `202`:
 | `/v1/suppressions` | Manage suppression identifiers |
 | `/v1/webhook-subscriptions` | Configure signed customer callbacks |
 | `/v1/sandbox/messages` | Inspect or clear recent team sandbox records |
+
+## Common management operations
+
+| Task | Endpoint | Access |
+| --- | --- | --- |
+| [Render a template](/docs/templates) | `POST /v1/templates/render` | Regular tenant writer |
+| [List failed messages](/docs/troubleshooting) | `GET /v1/dlq` | Scoped reader |
+| [Preview a corrected replay](/docs/troubleshooting) | `POST /v1/dlq/replay-mutated` with `dryRun: true` | Scoped writer |
+| [Inspect budget holds](/docs/budgets) | `GET /v1/admin/budgets/:team/holds` | Platform reader |
+| [Set a monthly budget](/docs/budgets) | `PUT /v1/admin/budgets/:team` | Platform administrator |
 
 ## Errors and health
 

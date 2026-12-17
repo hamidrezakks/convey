@@ -1,0 +1,50 @@
+---
+title: API keys and team access
+description: Choose a role, issue a scoped credential, and diagnose 401 and 403 responses.
+---
+
+# API keys and team access
+
+A key answers three questions. Which tenant and team own the work? Which operations can the caller perform? Should a send reach a provider or stay in the sandbox?
+
+## Choose a credential
+
+| Task | Scope and role | Environment |
+| --- | --- | --- |
+| Exercise the send endpoint with synthetic recipients | Tenant, `DEVELOPER` | Sandbox |
+| Send from an application backend | Tenant, `DEVELOPER` | Production |
+| Read team message history | Tenant, `SUPPORT_AGENT` or `AUDITOR` | Match the messages |
+| Create a template or suppression | Tenant, `DEVELOPER` or `ORG_ADMIN` | Production |
+| Register provider accounts or write budgets | Platform, `ORG_ADMIN` | Production |
+
+The standard write check allows developers and organization administrators. Platform writes also require platform scope. A tenant administrator cannot promote a request by adding a header. Sandbox-only credentials cannot access platform administration or shared configuration such as templates and suppressions.
+
+## Issue a local application key
+
+After creating the tenant in the [quickstart](/docs/quickstart), run this command from the repository root. The positional arguments are tenant ID, team, key name, role, scope, and environment.
+
+```bash
+bun apps/server/scripts/create-api-key.ts local-tenant local-team order-service DEVELOPER tenant sandbox
+```
+
+The command prints the secret once. Store it in the calling service's secret manager. Use a separate key per service so you can replace one without changing every caller. Keep keys out of browser bundles, URLs, screenshots, and request logs.
+
+## Check the boundary before sending
+
+Set `CONVEY_SANDBOX_KEY` to the test key in your local shell. This read checks access without creating a message.
+
+```bash
+curl -i http://localhost:3000/v1/auth/session \
+  -H "Authorization: Bearer $CONVEY_SANDBOX_KEY"
+```
+
+Confirm the returned `tenantId`, `team`, `keyName`, `role`, `scope`, and `isSandbox`. With the key above, expect `local-team`, `DEVELOPER`, `tenant`, and `isSandbox: true`. This flag describes the current request. A regular key with a sandbox header can also return true.
+
+| Symptom | What to check |
+| --- | --- |
+| `401 UNAUTHORIZED` | Check that the variable is set in this shell, the bearer header reaches the API, and the key is still valid. |
+| `403 FORBIDDEN` on a send | Compare the JSON `team` with the team bound to the key. Confirm the role permits writes. |
+| `403` on a template or provider route | Check whether the route uses shared configuration or platform administration. Keep elevated credentials out of the application. |
+| A known message returns `404` | Check its public ID, team and sandbox context before concluding that the message is missing. |
+
+Continue with a [sandbox send](/docs/sandbox) or review the [route access inventory](https://github.com/hamidrezakks/convey/blob/main/docs/operations/api-access-matrix.md).
